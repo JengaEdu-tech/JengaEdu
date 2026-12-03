@@ -1,321 +1,237 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JengaEdu • School Management Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 
-<title>JengaEdu • Comprehensive School Management</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-
-<link rel="stylesheet" href="style.css?v=20261108-jengaedu">
-<link rel="stylesheet" href="phase2-dashboard.css?v=20261122-phase2">
-<link rel="stylesheet" href="phase3-modules.css?v=20261122-phase3">
-<link rel="stylesheet" href="phase4-controls.css?v=20261122-phase4">
+  <link rel="stylesheet" href="style.css?v=20261203-remodel">
+  <link rel="stylesheet" href="phase2-dashboard.css?v=20261203-remodel">
+  <link rel="stylesheet" href="phase3-modules.css?v=20261122-phase3">
+  <link rel="stylesheet" href="phase4-controls.css?v=20261122-phase4">
 </head>
-
 <body>
+  <!-- ================= LOGIN ================= -->
+  <div id="login" class="login">
+    <div class="login-shell">
+      <section class="login-story">
+        <a class="login-brand" href="index.html">
+          <span class="login-brandmark">J</span>
+          <span>JengaEdu<small>Building Better Schools, Together.</small></span>
+        </a>
+        <div class="login-story-copy">
+          <span class="login-eyebrow">YOUR SCHOOL. ONE CONNECTED WORKSPACE.</span>
+          <h2>Make every school day <em>work better.</em></h2>
+          <p>Bring learner records, teaching, finance, timetables and school operations together in one secure workspace.</p>
+          <div class="login-benefits">
+            <span>✓ Learner, staff &amp; alumni records</span>
+            <span>✓ Fees, M-Pesa &amp; A4 statements</span>
+            <span>✓ Exams, rankings, timetables &amp; reports</span>
+          </div>
+        </div>
+        <div class="login-story-foot">Designed for ECDE, Primary, Junior and Senior Secondary schools.</div>
+      </section>
 
-<!-- ================= PREMIUM LOGIN ================= -->
-<div id="login" class="login">
-  <div class="login-shell">
-    <section class="login-story">
-      <a class="login-brand" href="index.html"><span class="login-brandmark">J</span><span>JengaEdu<small>Building Better Schools, Together.</small></span></a>
-      <div class="login-story-copy">
-        <span class="login-eyebrow">YOUR SCHOOL. ONE CONNECTED WORKSPACE.</span>
-        <h2>Make every school day <em>work better.</em></h2>
-        <p>Bring learner records, teaching, finance and school operations together in one secure place.</p>
-        <div class="login-benefits"><span>✓ Learner & staff records</span><span>✓ Fees, finance & reports</span><span>✓ Teaching & learning tools</span></div>
-      </div>
-      <div class="login-story-foot">Designed for ECDE, Primary, Junior and Senior Secondary schools.</div>
-    </section>
-    <section class="login-panel">
-      <div class="login-panel-head"><div class="logo">J</div><h1>Welcome back</h1><p>Sign in to your school workspace</p></div>
-      <div class="field"><label for="loginUser">School email</label><input id="loginUser" type="email" placeholder="admin@school.ac.ke" autocomplete="username"></div>
-      <div class="field"><label for="loginPass">Password</label><input id="loginPass" type="password" placeholder="Enter your password" autocomplete="current-password"></div>
-      <div class="field login-phone-field"><label for="loginPhone">Phone number</label><input id="loginPhone" type="tel" inputmode="tel" placeholder="0712345678 or +254712345678" autocomplete="tel"><small>Enter a valid Kenyan phone number to continue.</small></div>
-      <button class="login-submit" id="loginButton" style="width:100%;margin-top:17px" onclick="login()">Sign in to JengaEdu <span>→</span></button>
-      <div class="login-divider"><span>OR</span></div>
-      <button type="button" class="light login-alt" onclick="signInWithGitHub()">Continue with GitHub</button>
-      <button class="light login-alt" onclick="forgot()">Forgot password?</button>
-      <small id="loginMode" class="login-mode">Secure sign-in powered by Supabase.</small>
-      <div id="loginError" class="login-error"></div>
-      <p class="login-register">New to JengaEdu? <a href="register.html">Register your school</a></p>
-      <a class="login-back" href="index.html">← Back to JengaEdu homepage</a>
-    </section>
-  </div>
-</div>
-
-<!-- ================= APPLICATION ================= -->
-
-<div id="app" class="app hidden">
-  <div class="mobile-appbar no-print">
-    <button type="button" class="mobile-menu-toggle" aria-label="Open navigation" aria-expanded="false" onclick="toggleJengaSidebar()">☰</button>
-    <a href="index.html" class="mobile-appbrand"><span>J</span> JengaEdu</a>
-    <button type="button" class="mobile-logout" onclick="logout()" aria-label="Log out">↗</button>
-  </div>
-  <button type="button" class="sidebar-scrim no-print" id="sidebarScrim" aria-label="Close navigation" onclick="toggleJengaSidebar(false)"></button>
-
-  <aside class="sidebar">
-
-    <div class="brand" id="jengaEduSidebarBrand">
-      JengaEdu School Management System
-      <small>ECDE • Primary • Junior • Senior Secondary</small>
-    </div>
-
-    <button type="button" class="secondary" id="schoolWorkspaceSwitch" onclick="switchSchoolWorkspace()" style="width:calc(100% - 24px);margin:8px 12px">⇄ Switch school workspace</button>
-
-    <div class="owner-contact-card" aria-label="JengaEdu support contacts">
-      <strong>Need help?</strong>
-      <span>Contact JengaEdu support</span>
-      <a href="https://wa.me/254718134443" target="_blank" rel="noopener noreferrer">💬 WhatsApp: 0718 134 443</a>
-    </div>
-
-    <div class="sectiontag">Main</div>
-
-    <div class="nav">
-      <button data-page="Dashboard" onclick="show('Dashboard')">
-        🏠 Dashboard
-      </button>
-
-      <button data-page="Learners" onclick="show('Learners')">
-        👨‍🎓 Learners
-      </button>
-      <button data-page="Alumni" onclick="show('Alumni')">🎓 Alumni</button>
-
-      <button data-page="Teachers" onclick="show('Teachers')">
-        👩‍🏫 Teachers
-      </button>
-      <button data-page="StaffManagement" onclick="show('StaffManagement')" id="staffManagementNav" style="display:none">
-        📨 Staff Management
-      </button>
-    </div>
-
-
-    <div class="sectiontag">Academic</div>
-
-    <div class="nav">
-      <button data-page="Marks" onclick="show('Marks')">
-        ✏️ Marks
-      </button>
-
-      <button data-page="Exams" onclick="show('Exams')">
-        📝 Exams
-      </button>
-
-      <button data-page="QuestionPapers" onclick="show('QuestionPapers')">
-        🤖 AI Question Papers
-      </button>
-
-      <a class="nav-link" href="./jengaedu-lesson-ai-video/" target="_blank" rel="noopener noreferrer" style="display:block;padding:10px 12px;color:inherit;text-decoration:none;border-radius:10px;font-weight:700">
-        🎬 AI Lesson Video Generator ↗
-      </a>
-      <button data-page="LibraryInventory" onclick="show('LibraryInventory')">
-        📚 Library & Inventory
-      </button>
-
-      <a class="nav-link" href="./tpad/" target="_blank" rel="noopener noreferrer" style="display:block;padding:10px 12px;color:inherit;text-decoration:none;border-radius:10px;font-weight:600">
-        🧑‍🏫 TPAD Assistant ↗
-      </a>
-
-      <button data-page="Rankings" onclick="show('Rankings')">
-        🏆 Rankings
-      </button>
-
-      <button data-page="Attendance" onclick="show('Attendance')">
-        📋 Attendance
-      </button>
-
-      <button data-page="Reports" onclick="show('Reports')">
-        📄 Reports
-      </button>
-
-      <button data-page="Performance" onclick="show('Performance')">
-        📊 Performance
-      </button>
-    </div>
-
-
-    <div class="sectiontag">Subscription</div>
-    <div class="nav">
-      <button data-page="Billing" onclick="show('Billing')">💳 Subscription & Payments</button>
-    </div>
-
-    <div class="sectiontag">Administration</div>
-
-    <div class="nav">
-      <button data-page="Fees" onclick="show('Fees')">
-        💰 Fees
-      </button>
-
-      <button data-page="Timetable" onclick="show('Timetable')">
-        📅 Timetables
-      </button>
-      <button data-page="EventsCalendar" onclick="show('EventsCalendar')">
-        🗓️ School Events Calendar
-      </button>
-      <button data-page="Opportunities" onclick="show('Opportunities')">
-        💼 Opportunities & Vacancies
-      </button>
-      <a class="nav-link" href="./community/" target="_blank" rel="noopener noreferrer" style="display:block;padding:10px 12px;color:inherit;text-decoration:none;border-radius:10px;font-weight:700">
-        🌍 Public Community Board ↗
-      </a>
-
-      <button data-page="Subjects" onclick="show('Subjects')">
-        📚 Subjects
-      </button>
-
-      <button data-page="Settings" onclick="show('Settings')">
-        ⚙️ Settings
-      </button>
-      <button data-page="SchoolControls" onclick="show('SchoolControls')">🛠️ School Controls</button>
-      <button data-page="SchoolOperations" onclick="show('SchoolOperations')">🌈 School Operations</button>
-
-      <button data-page="ParentContacts" onclick="show('ParentContacts')">
-        👪 Parent Contacts
-      </button>
-      <a class="nav-link" href="./portal.html" target="_blank" rel="noopener noreferrer" style="display:block;padding:10px 12px;color:inherit;text-decoration:none;border-radius:10px;font-weight:700">
-        🎓 Parent / Learner Portal ↗
-      </a>
-
-      <button data-page="BulkMessaging" onclick="show('BulkMessaging')">
-        💬 Bulk Messaging
-      </button>
-    </div>
-
-
-    <div class="sectiontag">System</div>
-
-    <div class="nav">
-      <button onclick="backup()">
-        💾 Backup
-      </button>
-
-      <button onclick="logout()">
-        🚪 Logout
-      </button>
-    </div>
-
-  </aside>
-
-
-  <main class="main">
-
-<section class="jenga-platform-banner" id="jengaPlatformWelcome">
-  <div class="jenga-platform-inner">
-    <div class="jenga-brand-lockup">
-      <div class="jenga-mark">J</div>
-      <div>
-        <h1>JengaEdu</h1>
-        <p>Building Better Schools, Together.</p>
-      </div>
-    </div>
-    <div class="jenga-school-chip">
-      <small>YOUR SCHOOL WORKSPACE</small>
-      <strong id="jengaSchoolName">Your School Name</strong>
-    </div>
-  </div>
-</section>
-<section class="jenga-welcome-grid" id="jengaWelcomeCards">
-  <div class="jenga-welcome-card">
-    <h2>Everything your school needs, beautifully connected.</h2>
-    <p>Manage learners, attendance, fees, meals, staff and school operations from one simple, colourful workspace.</p>
-  </div>
-  <div class="jenga-quick-card">
-    <h3>JengaEdu at a glance</h3>
-    <div class="jenga-module-pills">
-      <span class="jenga-module-pill">🎓 Learners</span>
-      <span class="jenga-module-pill">📅 Attendance</span>
-      <span class="jenga-module-pill">💰 Finance</span>
-      <span class="jenga-module-pill">🍲 Meals</span>
-      <span class="jenga-module-pill">👩🏽‍🏫 Staff</span>
-      <span class="jenga-module-pill">📊 Insights</span>
-    </div>
-  </div>
-</section>
-
-
-    <div class="top">
-
-      <div>
-        <h1 id="pageTitle">Dashboard</h1>
-
-        <div id="period" class="small">
-          Current academic period
+      <section class="login-panel">
+        <div class="login-panel-head">
+          <div class="logo">J</div>
+          <h1>Welcome back</h1>
+          <p>Sign in to your school workspace</p>
         </div>
 
-        <div
-          class="small"
-          style="margin-top:4px;color:#2563eb;font-weight:800"
-        >
-          Your school workspace • Secure, connected and term-aware
+        <div class="field">
+          <label for="loginUser">School email</label>
+          <input id="loginUser" type="email" placeholder="admin@school.ac.ke" autocomplete="username">
         </div>
-      </div>
 
+        <div class="field">
+          <label for="loginPass">Password</label>
+          <input id="loginPass" type="password" placeholder="Enter your password" autocomplete="current-password">
+        </div>
 
-      <div class="toolbar no-print">
+        <div class="field login-phone-field">
+          <label for="loginPhone">Phone number</label>
+          <input id="loginPhone" type="tel" inputmode="tel" placeholder="0712345678 or +254712345678" autocomplete="tel">
+          <small>Enter a valid Kenyan phone number if required by your workspace.</small>
+        </div>
 
-        <button class="light" onclick="backup()">
-          Backup
-        </button>
+        <button class="login-submit" id="loginButton" onclick="login()">Sign in to JengaEdu <span>→</span></button>
 
-        <button onclick="window.print()">
-          Print
-        </button>
+        <div class="login-divider"><span>OR</span></div>
+        <button type="button" class="light login-alt" onclick="signInWithGitHub()">Continue with GitHub</button>
+        <button type="button" class="light login-alt" onclick="forgot()">Forgot password?</button>
 
-      </div>
+        <small id="loginMode" class="login-mode">Secure sign-in powered by Supabase.</small>
+        <div id="loginError" class="login-error"></div>
 
+        <p class="login-register">New to JengaEdu? <a href="register.html">Register your school</a></p>
+        <a class="login-back" href="index.html">← Back to JengaEdu homepage</a>
+      </section>
     </div>
+  </div>
 
+  <!-- ================= WORKSPACE APPLICATION ================= -->
+  <div id="app" class="app hidden">
+    <div class="mobile-appbar no-print">
+      <button type="button" class="mobile-menu-toggle" aria-label="Open navigation" aria-expanded="false" onclick="toggleJengaSidebar()">☰</button>
+      <a href="index.html" class="mobile-appbrand"><span>J</span> JengaEdu</a>
+      <button type="button" class="mobile-logout" onclick="logout()" aria-label="Log out">↗</button>
+    </div>
+    <button type="button" class="sidebar-scrim no-print" id="sidebarScrim" aria-label="Close navigation" onclick="toggleJengaSidebar(false)"></button>
 
-    <div id="content"></div>
+    <aside class="sidebar no-print">
+      <div class="brand" id="jengaEduSidebarBrand">
+        JengaEdu School Management
+        <small>ECDE • Primary • Junior • Senior Secondary</small>
+      </div>
 
-  </main>
+      <button type="button" class="secondary switch-btn" id="schoolWorkspaceSwitch" onclick="switchSchoolWorkspace()">⇄ Switch school workspace</button>
 
-<footer style="margin:24px 0 0;padding:18px;text-align:center;border-top:1px solid #dbe3ee;color:#475569;font-size:14px">
-  <strong>JengaEdu School Management System</strong><br>
-  <span>Need help or have a query? Contact JengaEdu support: 📞 0718 134 443</span>
-</footer>
+      <div class="owner-contact-card" aria-label="JengaEdu support contacts">
+        <strong>Need help?</strong>
+        <span>Contact JengaEdu support</span>
+        <a href="https://wa.me/254718134443" target="_blank" rel="noopener noreferrer">💬 WhatsApp: 0718 134 443</a>
+      </div>
 
+      <div class="sectiontag">Main</div>
+      <div class="nav">
+        <button data-page="Dashboard" onclick="show('Dashboard')">🏠 Dashboard</button>
+        <button data-page="Learners" onclick="show('Learners')">👨‍🎓 Learners</button>
+        <button data-page="Alumni" onclick="show('Alumni')">🎓 Alumni</button>
+        <button data-page="Teachers" onclick="show('Teachers')">👩‍🏫 Teachers</button>
+        <button data-page="StaffManagement" onclick="show('StaffManagement')" id="staffManagementNav" style="display:none">📨 Staff Management</button>
+      </div>
 
-</div>
+      <div class="sectiontag">Academic</div>
+      <div class="nav">
+        <button data-page="Marks" onclick="show('Marks')">✏️ Marks</button>
+        <button data-page="Exams" onclick="show('Exams')">📝 Exams</button>
+        <button data-page="QuestionPapers" onclick="show('QuestionPapers')">🤖 AI Question Papers</button>
+        <a class="nav-link" href="./jengaedu-lesson-ai-video/" target="_blank" rel="noopener noreferrer">🎬 AI Lesson Video Generator ↗</a>
+        <button data-page="LibraryInventory" onclick="show('LibraryInventory')">📚 Library &amp; Inventory</button>
+        <a class="nav-link" href="./tpad/" target="_blank" rel="noopener noreferrer">🧑‍🏫 TPAD Assistant ↗</a>
+        <button data-page="Rankings" onclick="show('Rankings')">🏆 Rankings</button>
+        <button data-page="Attendance" onclick="show('Attendance')">📋 Attendance</button>
+        <button data-page="Reports" onclick="show('Reports')">📄 Reports</button>
+        <button data-page="Performance" onclick="show('Performance')">📊 Performance</button>
+      </div>
 
+      <div class="sectiontag">Subscription</div>
+      <div class="nav">
+        <button data-page="Billing" onclick="show('Billing')">💳 Subscription &amp; Payments</button>
+      </div>
 
-<!-- ================= MODAL ================= -->
+      <div class="sectiontag">Administration</div>
+      <div class="nav">
+        <button data-page="Fees" onclick="show('Fees')">💰 Fees</button>
+        <button data-page="Timetable" onclick="show('Timetable')">📅 Timetables</button>
+        <button data-page="EventsCalendar" onclick="show('EventsCalendar')">🗓️ School Events Calendar</button>
+        <button data-page="Opportunities" onclick="show('Opportunities')">💼 Opportunities &amp; Vacancies</button>
+        <a class="nav-link" href="./community/" target="_blank" rel="noopener noreferrer">🌍 Public Community Board ↗</a>
+        <button data-page="Subjects" onclick="show('Subjects')">📚 Subjects</button>
+        <button data-page="Settings" onclick="show('Settings')">⚙️ Settings</button>
+        <button data-page="SchoolControls" onclick="show('SchoolControls')">🛠️ School Controls</button>
+        <button data-page="SchoolOperations" onclick="show('SchoolOperations')">🌈 School Operations</button>
+        <button data-page="ParentContacts" onclick="show('ParentContacts')">👪 Parent Contacts</button>
+        <a class="nav-link" href="./portal.html" target="_blank" rel="noopener noreferrer">🎓 Parent / Learner Portal ↗</a>
+        <button data-page="BulkMessaging" onclick="show('BulkMessaging')">💬 Bulk Messaging</button>
+      </div>
 
-<div id="modal" class="modal hidden">
+      <div class="sectiontag">System</div>
+      <div class="nav">
+        <button onclick="backup()">💾 Backup</button>
+        <button onclick="logout()">🚪 Logout</button>
+      </div>
+    </aside>
 
-  <div class="modalbox" id="modalBody"></div>
+    <main class="main">
+      <section class="jenga-platform-banner no-print" id="jengaPlatformWelcome">
+        <div class="jenga-platform-inner">
+          <div class="jenga-brand-lockup">
+            <div class="jenga-mark">J</div>
+            <div>
+              <h1>JengaEdu</h1>
+              <p>Building Better Schools, Together.</p>
+            </div>
+          </div>
+          <div class="jenga-school-chip">
+            <small>ACTIVE SCHOOL WORKSPACE</small>
+            <strong id="jengaSchoolName">Your School Name</strong>
+          </div>
+        </div>
+      </section>
 
-</div>
+      <section class="jenga-welcome-grid no-print" id="jengaWelcomeCards">
+        <div class="jenga-welcome-card">
+          <h2>Everything your school needs, connected.</h2>
+          <p>Manage learners, attendance, fees, assessments, timetables, staff and daily operations from one workspace.</p>
+        </div>
+        <div class="jenga-quick-card">
+          <h3>JengaEdu modules</h3>
+          <div class="jenga-module-pills">
+            <span class="jenga-module-pill">🎓 Learners</span>
+            <span class="jenga-module-pill">📅 Attendance</span>
+            <span class="jenga-module-pill">💰 Finance</span>
+            <span class="jenga-module-pill">📝 Exams</span>
+            <span class="jenga-module-pill">👩🏽‍🏫 Staff</span>
+            <span class="jenga-module-pill">📊 Insights</span>
+          </div>
+        </div>
+      </section>
 
+      <header class="top">
+        <div>
+          <h1 id="pageTitle">Dashboard</h1>
+          <div id="period" class="small">Current academic period</div>
+          <div class="small workspace-tagline">Your school workspace • Secure, connected and term-aware</div>
+        </div>
+        <div class="toolbar no-print">
+          <button class="light" onclick="backup()">💾 Backup</button>
+          <button onclick="window.print()">🖨️ Print</button>
+        </div>
+      </header>
 
-<!-- ================= TOAST ================= -->
+      <div id="content"></div>
 
-<div id="toast" class="toast"></div>
+      <footer class="app-footer no-print">
+        <strong>JengaEdu School Management System</strong><br>
+        <span>Need help or have a query? Contact JengaEdu support: 📞 0718 134 443</span>
+      </footer>
+    </main>
+  </div>
 
+  <!-- ================= MODAL & TOAST ================= -->
+  <div id="modal" class="modal hidden">
+    <div class="modalbox" id="modalBody"></div>
+  </div>
+  <div id="toast" class="toast"></div>
 
-<!-- Supabase connection and authentication are handled by app.js. -->
-
-<!-- Existing application logic -->
-<script src="app.js?v=20261121-dashboard-guard-v1"></script>
-
-<script>
-function toggleJengaSidebar(force){
-  const side=document.querySelector('.sidebar'),scrim=document.getElementById('sidebarScrim'),toggle=document.querySelector('.mobile-menu-toggle');
-  if(!side)return;
-  const open=typeof force==='boolean'?force:!side.classList.contains('sidebar-open');
-  side.classList.toggle('sidebar-open',open);
-  if(scrim)scrim.classList.toggle('scrim-open',open);
-  if(toggle)toggle.setAttribute('aria-expanded',String(open));
-}
-document.addEventListener('click',function(e){
-  if(e.target.closest('.sidebar .nav button')||e.target.closest('.sidebar .nav-link'))toggleJengaSidebar(false);
-});
-</script>
+  <script src="app.js?v=20261121-dashboard-guard-v1"></script>
+  <script>
+    function toggleJengaSidebar(force) {
+      const side = document.querySelector('.sidebar');
+      const scrim = document.getElementById('sidebarScrim');
+      const toggle = document.querySelector('.mobile-menu-toggle');
+      if (!side) return;
+      const open = typeof force === 'boolean' ? force : !side.classList.contains('sidebar-open');
+      side.classList.toggle('sidebar-open', open);
+      if (scrim) scrim.classList.toggle('scrim-open', open);
+      if (toggle) toggle.setAttribute('aria-expanded', String(open));
+    }
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('.sidebar .nav button') || e.target.closest('.sidebar .nav-link')) {
+        toggleJengaSidebar(false);
+      }
+    });
+  </script>
 </body>
 </html>
