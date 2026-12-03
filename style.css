@@ -452,25 +452,18 @@ button.danger { background: linear-gradient(135deg, #dc2626, #ec4899); }
   font-size: 13px;
 }
 
-/* Official A4 Documents (Report Cards, Fee Statements, Timetables, Certificates) */
-.printreport, .report, .ranking-report, .tinet-invoice, .fee-structure-sheet, .leaving-cert, .ttprint {
-  background: #fff;
-  color: #172033;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 18px;
-  box-sizing: border-box;
+/* ================= OFFICIAL PRINT DOCUMENTS ================= */
+.printreport,.report,.ranking-report,.tinet-invoice,.fee-structure-sheet,.leaving-cert,.ttprint{
+  background:#fff;color:#172033;border:1px solid #cbd5e1;border-radius:12px;padding:18px;box-sizing:border-box;
 }
-.prhead, .schoolhead { text-align: center; border-bottom: 3px solid var(--blue); padding-bottom: 10px; margin-bottom: 12px; }
-.prschool { font-size: 22px; font-weight: 900; color: #173b8f; }
-.prsubtitle { font-size: 14px; font-weight: 800; color: #b78316; margin-top: 3px; }
-.prmarks, .register-table, .ttable { width: 100%; border-collapse: collapse; }
-.prmarks th, .prmarks td, .register-table th, .register-table td, .ttable th, .ttable td {
-  border: 1px solid #b8c6d4;
-  padding: 6px;
-  font-size: 11px;
+.prhead,.schoolhead{text-align:center;border-bottom:3px solid var(--blue);padding-bottom:10px;margin-bottom:12px;}
+.prschool{font-size:22px;font-weight:900;color:#173b8f;}
+.prsubtitle{font-size:14px;font-weight:800;color:#b78316;margin-top:3px;}
+.prmarks,.register-table,.ttable{width:100%;border-collapse:collapse;}
+.prmarks th,.prmarks td,.register-table th,.register-table td,.ttable th,.ttable td{
+  border:1px solid #b8c6d4;padding:6px;font-size:11px;
 }
-.prmarks th, .register-table th { background: #eef5ff; color: #1e3a8a; }
+.prmarks th,.register-table th{background:#eef5ff;color:#1e3a8a;}
 
 /* Mobile Navigation */
 .mobile-appbar, .sidebar-scrim { display: none; }
@@ -549,16 +542,18 @@ button.danger { background: linear-gradient(135deg, #dc2626, #ec4899); }
   .top { flex-direction: column; align-items: flex-start; }
 }
 
-@page portraitDoc { size: A4 portrait; margin: 7mm; }
-@page landscapeDoc { size: A4 landscape; margin: 5mm; }
+@page portraitDoc{size:A4 portrait;margin:7mm;}
+@page landscapeDoc{size:A4 landscape;margin:5mm;}
 
-@media print {
-  @page { size: A4 portrait; margin: 7mm; }
-  body { background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  .no-print, .sidebar, .top, #login, #modal, #toast, .mobile-appbar, .sidebar-scrim { display: none !important; }
-  .main { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: none !important; }
-  .card { box-shadow: none !important; border: 0 !important; padding: 0 !important; }
-  .timetable-page, .ttprint { page: landscapeDoc !important; }
-  .printreport, .report, .tinet-invoice, .fee-structure-sheet, .leaving-cert { page: portraitDoc !important; border: 0 !important; width: 100% !important; max-width: none !important; }
-  tr { break-inside: avoid; page-break-inside: avoid; }
+@media print{
+  @page{size:A4 portrait;margin:7mm;}
+  body{background:#fff !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}
+  .no-print,.sidebar,.top,.toolbar,#login,#modal,#toast,.mobile-appbar,.sidebar-scrim{display:none !important;}
+  .main{margin:0 !important;padding:0 !important;width:100% !important;max-width:none !important;}
+  .card{box-shadow:none !important;border:0 !important;padding:0 !important;margin:0 !important;background:#fff !important;}
+  .timetable-page,.ttprint{page:landscapeDoc !important;width:100% !important;max-width:none !important;border:0 !important;padding:0 !important;margin:0 !important;}
+  .printreport,.report,.ranking-report,.tinet-invoice,.fee-structure-sheet,.leaving-cert{
+    page:portraitDoc !important;width:100% !important;max-width:none !important;border:0 !important;padding:0 !important;margin:0 !important;box-shadow:none !important;
+  }
+  tr{break-inside:avoid;page-break-inside:avoid;}
 }
