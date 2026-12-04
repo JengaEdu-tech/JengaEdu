@@ -2393,20 +2393,22 @@ function buildConstraintSolverPayload(targetClasses){
   const cfg=timetableConfig(targets[0]);
   const allCfg=targets.map(c=>timetableConfig(c));
   if(allCfg.some(x=>JSON.stringify(x.slots)!==JSON.stringify(cfg.slots)))throw new Error("Selected classes use different period slots. Generate one section at a time or standardize its timetable slots.");
-  const fixed=(db.timetable||[]).filter(x=>periodMatchV3(x)&&(!targets.includes(x.class)||ttmIsLocked(x))).map(x=>({id:String(x.id),class:String(x.class||""),groupId:String(x.groupId||""),subject:String(x.subject||""),day:String(x.day||""),time:String(x.time||""),teacherId:String(x.teacherId||""),room:String(x.room||""),learnerIds:ttmLearnersForEntry(x)}));
+  const fixed=(db.timetable||[]).filter(x=>periodMatchV3(x)&&((!targets.includes(x.class)&&cfg.slots.includes(x.time))||(targets.includes(x.class)&&ttmIsLocked(x)))).map(x=>({id:String(x.id),class:String(x.class||""),groupId:String(x.groupId||""),subject:String(x.subject||""),day:String(x.day||""),time:String(x.time||""),teacherId:String(x.teacherId||""),room:String(x.room||""),learnerIds:ttmLearnersForEntry(x)}));
   const incompatibleFixed=fixed.find(x=>!cfg.slots.includes(x.time)||!days.includes(x.day));
   if(incompatibleFixed)throw new Error(`Existing fixed lesson ${incompatibleFixed.class} · ${incompatibleFixed.subject} uses a period/day outside the selected timetable grid. Standardize the school's period settings before optimization.`);
-  const lessons=[];
-  for(const c of targets){
-    for(const rec of subjectRecordsFor(c).filter(x=>x.active!==false)){
-      const required=Math.max(0,Math.min(20,Number(rec.weeklyLessons??defaultFreq[rec.name]??4)));
-      const lockedRows=(db.timetable||[]).filter(x=>periodMatchV3(x)&&x.class===c&&x.subject===rec.name&&ttmIsLocked(x));
-      const lockedUnits=new Set(lockedRows.map(x=>String(x.blockId||x.id))).size;
-      const count=Math.max(0,required-lockedUnits);
-      for(let i=0;i<count;i++)lessons.push({id:`${c}::${rec.name}::${i+1}`,class:c,subject:String(rec.name),teacherIds:availableTeachers(c,rec.name).map(String),duration:Number(rec.durationPeriods||1),weekly_lessons:1,room_required:!!rec.roomRequired,preferred_room:rec.preferredRoom||"",class_size:(db.learners||[]).filter(l=>l.class===c&&l.status!=="Archived"&&l.status!=="Deleted").length,learnerIds:(db.learners||[]).filter(l=>l.class===c&&l.status!=="Archived"&&l.status!=="Deleted").map(l=>String(l.id))});
-    }
+  const lessons=[],loads=getTeachingLoads().filter(x=>targets.includes(String(x.class))&&x.teacherId&&teacherById(x.teacherId));
+  if(!loads.length)throw new Error("No active Teaching Assignments found for this section. Add teachers, classes/streams and subjects under Teachers → Teaching Assignments first.");
+  for(const load of loads){
+    const c=String(load.class),subject=String(load.subject||"").trim(),teacherId=String(load.teacherId||"");
+    if(!subject)continue;
+    const required=Math.max(0,Math.min(20,Number(load.weeklyLessons??4)));
+    const lockedRows=(db.timetable||[]).filter(x=>periodMatchV3(x)&&x.class===c&&String(x.subject).toLowerCase()===subject.toLowerCase()&&String(x.teacherId||"")===teacherId&&ttmIsLocked(x));
+    const lockedUnits=new Set(lockedRows.map(x=>String(x.blockId||x.id))).size;
+    const count=Math.max(0,required-lockedUnits);
+    const learners=(db.learners||[]).filter(l=>l.class===c&&l.status!=="Archived"&&l.status!=="Deleted");
+    for(let i=0;i<count;i++)lessons.push({id:`assignment:${load.id||teacherId+":"+c+":"+subject}:${i+1}`,assignment_id:String(load.id||""),class:c,subject,teacherIds:[teacherId],duration:1,weekly_lessons:1,room_required:false,preferred_room:"",class_size:learners.length,learnerIds:learners.map(l=>String(l.id))});
   }
-  // Senior School elective/pathway teaching groups are solved alongside whole-class lessons.
+  if(!lessons.length)throw new Error("The selected section has Teaching Assignments, but no unprotected weekly lessons remain to schedule.");
   for(const group of (ttmMeta().teachingGroups||[]).filter(g=>targets.includes(String(g.class)))){
     const required=Math.max(0,Math.min(20,Number(group.weeklyLessons||0)));
     const lockedRows=(db.timetable||[]).filter(x=>periodMatchV3(x)&&x.class===String(group.class)&&String(x.groupId||"")===String(group.id)&&x.subject===String(group.subject||group.name)&&ttmIsLocked(x));
@@ -2419,8 +2421,8 @@ function buildConstraintSolverPayload(targetClasses){
 }
 function buildTimetableRequirements(targetClasses=classes){
   const out=[];
-  for(const c of targetClasses){
-    for(const rec of subjectRecordsFor(c).filter(x=>x.active!==false))out.push({id:`${c}::${rec.name}`,year:String(db.settings.year),term:String(db.settings.term),class:c,subject:String(rec.name),teacher_ids:availableTeachers(c,rec.name).map(String),weekly_lessons:Math.max(0,Math.min(20,Number(rec.weeklyLessons??defaultFreq[rec.name]??4))),duration_periods:Number(rec.durationPeriods||1),learner_ids:(db.learners||[]).filter(l=>l.class===c&&l.status!=="Archived"&&l.status!=="Deleted").map(l=>String(l.id)),room_required:!!rec.roomRequired,preferred_room:rec.preferredRoom||"",active:rec.active!==false});
+  for(const load of getTeachingLoads().filter(x=>targetClasses.includes(String(x.class))&&x.teacherId&&teacherById(x.teacherId))){
+    out.push({id:`assignment:${load.id}`,assignment_id:String(load.id),year:String(db.settings.year),term:String(db.settings.term),class:String(load.class),subject:String(load.subject||""),teacher_ids:[String(load.teacherId)],weekly_lessons:Math.max(0,Math.min(20,Number(load.weeklyLessons??4))),duration_periods:1,learner_ids:(db.learners||[]).filter(l=>l.class===load.class&&l.status!=="Archived"&&l.status!=="Deleted").map(l=>String(l.id)),room_required:false,preferred_room:"",active:load.active!==false});
   }
   for(const g of ttmMeta().teachingGroups||[])if(targetClasses.includes(String(g.class)))out.push({id:`group:${g.id}`,year:String(db.settings.year),term:String(db.settings.term),class:String(g.class),subject:String(g.subject||g.name),teacher_ids:g.teacherId?[String(g.teacherId)]:[],weekly_lessons:Math.max(0,Math.min(20,Number(g.weeklyLessons||0))),duration_periods:Number(g.durationPeriods||1),learner_ids:(g.learnerIds||[]).map(String),room_required:!!g.requiresRoom,preferred_room:g.room||"",active:true});
   return out;
@@ -2571,12 +2573,12 @@ function scheduleAssignmentsV3Base(targetClasses){
   // same day, while avoiding consecutive repetitions unless doubleLesson is set.
   targetClasses.forEach(c=>{
     units[c]=[];
-    subjectRecordsFor(c).filter(a=>a.active!==false).forEach(x=>{
-      const n=Math.max(0,Math.min(20,Number(x.weeklyLessons??defaultFreq[x.name]??4)));
+    getTeachingLoads().filter(a=>String(a.class)===String(c)&&a.teacherId&&teacherById(a.teacherId)).forEach(x=>{
+      const n=Math.max(0,Math.min(20,Number(x.weeklyLessons??4)));
       for(let i=0;i<n;i++)units[c].push({
-        class:c,subject:x.name,
-        teacherIds:availableTeachers(c,x.name),
-        doubleLesson:!!x.doubleLesson,
+        class:c,subject:String(x.subject||""),
+        teacherIds:[String(x.teacherId)],
+        doubleLesson:false,
         uid:uid("U")
       });
     });
@@ -2716,7 +2718,20 @@ function timetablePrintGrid(c){
     <table style="width:100%;height:calc(100% - 70px);border-collapse:collapse;table-layout:fixed;flex:1"><thead><tr><th style="background:#102a56;color:#fff;width:55px;padding:5px 2px;font-size:8px">DAY</th>${head}</tr></thead><tbody>${rows}</tbody></table>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:7px;padding-top:5px;border-top:1px solid #cbd5e1;font-size:7px;color:#64748b"><span>Official school timetable • Generated from saved JengaEdu records</span><span>${term} ${year}</span></div></div>`;
 }
-function printTimetableDocument(){const c=v("tc");if(!c){toast("Select a class first");return}if(!(db.timetable||[]).some(x=>x.class===c&&periodMatchV3(x))){toast("No saved timetable for "+c+". Generate it first.");return}openReportStyleA4PrintWindow(timetablePrintGrid(c),`${c} Timetable`,"landscape")}
+function printTimetableDocument(){
+  const c=v("tc");
+  if(!c){toast("Select a class first");return}
+  if(!(db.timetable||[]).some(x=>x.class===c&&periodMatchV3(x))){toast("No saved timetable for "+c+". Generate it first.");return}
+  // The shared A4 PDF renderer scales the complete timetable onto exactly one landscape page.
+  openReportStyleA4PrintWindow(timetablePrintGrid(c),`${c} Timetable — A4 Landscape`,"landscape");
+}
+async function downloadClassTimetable(){
+  const c=v("tc");
+  if(!c){toast("Select a class first");return}
+  if(!(db.timetable||[]).some(x=>x.class===c&&periodMatchV3(x))){toast("No saved timetable for "+c+". Generate it first.");return}
+  const filename=`${String(c).replace(/[^a-z0-9]+/gi,"-")}-timetable-${String(db.settings.term||"").replace(/[^a-z0-9]+/gi,"-")}-${db.settings.year||""}.pdf`;
+  await downloadPrintableDocument(timetablePrintGrid(c),filename,"landscape");
+}
 
 function timetableGrid(c){
   const cfg=timetableConfig(c),title=schoolTitleForClass(c),
@@ -2766,10 +2781,11 @@ function Timetable(){
  const sec="Senior Secondary",cs=sectionClasses(sec),selected=cs.includes("Grade 10")?"Grade 10":(cs[0]||"Grade 10");
  const teachers=(db.teachers||[]).map(t=>`<option value="${esc(t.id)}">${esc(t.name)}${t.staff?" — "+esc(t.staff):""}</option>`).join("");
  document.getElementById("content").innerHTML=`<div class="card timetable-page">
- <div class="pagehero"><div><h2>Smart CBC Timetable</h2><p>Generate, view and print timetables for ECDE, Primary, Junior and Senior Secondary (Grades 10–12).</p></div><span class="badge">Constraint-aware • Multi-teacher</span></div>
- <div class="formgrid">${field("Section","ts",sec,"select",["ECDE","Lower Primary","Upper Primary","Junior","Senior Secondary"])}${field("Class","tc",selected,"select",cs)}<div class="field"><label>Individual teacher</label><select id="f_tt"><option value="">Select teacher…</option>${teachers}</select></div></div>
- <div class="toolbar no-print"><button onclick="generateTimetable()">✦ Optimize selected class</button><button class="success" onclick="generateSectionTimetable()">Optimize whole section</button><button class="light" onclick="ttmManageResources()">Rooms & availability</button><button class="light" onclick="generateTimetableLegacy()">Legacy fallback</button><button class="light" onclick="teacherTimetable()">View Teacher Timetable</button><button class="light" onclick="printTimetableDocument()">Print Timetable</button></div>
- <div class="toolbar no-print"><button onclick="downloadClassTimetable()">⬇ Download Class Timetable (PDF)</button><button class="light" onclick="downloadTeacherTimetable()">⬇ Download Individual Teacher (PDF)</button><button class="success" onclick="downloadAllSchoolTimetables()">⬇ Download All School Timetables (PDF)</button></div>
+ <div class="pagehero"><div><h2>Smart Timetable Generator</h2><p>Generate a complete class or section timetable directly from saved Teaching Assignments. The weekly view shows each day, period, subject and teacher.</p></div><span class="badge">Automatic • Clash checked</span></div>
+ <div class="ttm-setup-note"><b>Automatic setup</b><span>First add teachers and their class/stream, subject and weekly lesson allocation under <strong>Teachers → Teaching Assignments</strong>. JengaEdu uses those saved records here; you do not need to enter them again.</span></div>
+ <div class="formgrid">${field("Section","ts",sec,"select",["ECDE","Lower Primary","Upper Primary","Junior","Senior Secondary"])}${field("Class / Stream","tc",selected,"select",cs)}<div class="field"><label>Individual teacher</label><select id="f_tt"><option value="">Select teacher…</option>${teachers}</select></div></div>
+ <div class="toolbar no-print"><button onclick="generateTimetable()">Generate this class</button><button class="success" onclick="generateSectionTimetable()">✦ Generate whole section automatically</button><button class="light" onclick="ttmManageResources()">Rooms & availability</button><button class="light" onclick="teacherTimetable()">Teacher timetable</button></div>
+ <div class="toolbar no-print"><button onclick="downloadClassTimetable()">⬇ Download class PDF</button><button class="light" onclick="downloadTeacherTimetable()">⬇ Download teacher PDF</button><button class="success" onclick="downloadAllSchoolTimetables()">⬇ Download all timetables</button><button class="light" onclick="printTimetableDocument()">Print weekly timetable</button></div>
  <div id="ttstatus" class="small" style="margin-top:10px"></div><div id="tout" style="margin-top:15px"></div></div>`;
  const sectionSelect=document.getElementById("f_ts"),classSelect=document.getElementById("f_tc");
  const refreshClasses=()=>{
@@ -2777,18 +2793,19 @@ function Timetable(){
    classSelect.innerHTML=allowed.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
    classSelect.value=allowed.includes(current)?current:(allowed[0]||"");
    renderTimetableV3(classSelect.value);
-   const count=(db.timetable||[]).filter(x=>x.class===classSelect.value&&periodMatchV3(x)).length;
+   const assignments=getTeachingLoads().filter(x=>x.class===classSelect.value).length;
+   const count=ttmPeriodRows().filter(x=>x.class===classSelect.value).length;
    const status=document.getElementById("ttstatus");
-   if(status)status.textContent=count?`${count} saved lessons displayed for ${classSelect.value}.`:`No saved lessons for ${classSelect.value} in ${db.settings.term} ${db.settings.year}. Check Teaching Assignments, then generate the timetable.`;
+   if(status)status.textContent=count?`${count} lessons displayed for ${classSelect.value}. ${assignments} active teaching assignment(s) are linked to this class.`:`${assignments} active teaching assignment(s) found for ${classSelect.value}. ${assignments?"Generate the class timetable to fill the weekly grid.":"Add teacher, subject and class/stream details under Teachers → Teaching Assignments first."}`;
  };
- sectionSelect.onchange=refreshClasses;
- classSelect.onchange=refreshClasses;
- refreshClasses();
+ sectionSelect.onchange=refreshClasses;classSelect.onchange=refreshClasses;refreshClasses();
 }
-function generateTimetable(){const c=v("tc");if(!c){toast("Select a class");return}return generateWithConstraintSolver([c],c)}
+function generateTimetable(){const c=v("tc");if(!c){toast("Select a class");return}if(!getTeachingLoads().some(x=>x.class===c&&x.teacherId&&teacherById(x.teacherId))){toast("Add this class's teacher and subject details under Teaching Assignments first");return}return generateWithConstraintSolver([c],c)}
 function generateSectionTimetable(){
   const sec=v("ts"),cs=sectionClasses(sec);if(!cs.length){toast("No classes found for this section");return}
-  return generateWithConstraintSolver(cs,sec+" section");
+  const assigned=cs.filter(c=>getTeachingLoads().some(x=>x.class===c&&x.teacherId&&teacherById(x.teacherId)));
+  if(!assigned.length){toast("No active Teaching Assignments found in this section. Add teacher, subject and class/stream allocations first.");return}
+  return generateWithConstraintSolver(assigned,sec+" section");
 }
 function generateTimetableLegacy(){
   if(!requireTimetableAdmin())return;
@@ -2911,7 +2928,7 @@ function timetableGrid(c){
     const bg=ttmSubjectColor(x.subject),fg=ttmTextColor(bg),group=x.groupId?ttmGroupById(x.groupId):null;
     return `<div class="ttm-lesson ${ttmIsLocked(x)?"is-locked":""}" draggable="true" data-lesson-id="${esc(x.id)}" ondragstart="ttmDragStart(event,'${esc(x.id)}')" onclick="editTimetableLesson('${esc(x.id)}')" style="--ttm-bg:${bg};--ttm-fg:${fg}" title="Edit ${esc(x.subject)}">
       <div class="ttm-lesson-top"><b>${esc(x.subject)}</b>${ttmIsLocked(x)?"<span aria-label='Locked'>🔒</span>":"<span>✎</span>"}</div>
-      <small>${esc(x.teacher||teacherNameById(x.teacherId)||"Unassigned")}</small>
+      <small class="ttm-teacher-name">👤 ${esc(x.teacher||teacherNameById(x.teacherId)||"Unassigned")}</small>
       ${x.room?`<small>⌂ ${esc(x.room)}</small>`:""}${group?`<small>${esc(group.pathway||"Group")} • ${esc(group.name)}</small>`:""}
     </div>`;
   };

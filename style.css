@@ -1749,3 +1749,35 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .pdf-export-content-stage .register-meta,
 .pdf-export-content-stage .jenga-print-meta{color:#26384d!important}
 .pdf-export-content-stage .meal-register-table td{height:27px!important}
+
+
+/* JengaEdu weekly timetable workspace — Zeraki-inspired clarity, original JengaEdu styling */
+.ttm-setup-note{display:flex;gap:10px;align-items:flex-start;margin:12px 0 16px;padding:12px 14px;border:1px solid #dbeafe;border-left:4px solid #2563eb;border-radius:12px;background:#f8fbff;color:#334155;font-size:12px;line-height:1.55}
+.ttm-setup-note b{white-space:nowrap;color:#173b72;font-size:12px}
+.ttm-setup-note strong{color:#173b72}
+.ttm-grid thead th{background:#173b72!important;font-size:12px!important;padding:13px 8px!important}
+.ttm-time{font-weight:800!important;background:#eef3fa!important}
+.ttm-slot{min-width:110px}
+.ttm-lesson{border-radius:8px!important;box-shadow:0 1px 3px #0f172a12!important}
+.ttm-lesson-top b{font-size:12px!important;font-weight:800!important}
+.ttm-lesson .ttm-teacher-name{font-size:10px!important;font-weight:700!important;opacity:.9!important}
+.ttm-lesson small{font-size:10px!important}
+.ttm-empty-slot{min-height:68px}
+@media(max-width:700px){.ttm-setup-note{display:block}.ttm-setup-note b{display:block;margin-bottom:3px}.ttm-grid{min-width:780px}}
+
+/* FINAL: class timetable is a single-page A4 landscape document. */
+@page landscapeDoc { size: A4 landscape; margin: 4mm; }
+@media print {
+  .timetable-page, .timetable-page #tout, .ttprint, .ttdownload-document,
+  .jenga-timetable-print { page: landscapeDoc !important; }
+  .jenga-timetable-print {
+    width: 100% !important; height: 100% !important; max-height: 100% !important;
+    overflow: hidden !important; break-inside: avoid !important; page-break-inside: avoid !important;
+    padding: 2mm !important; margin: 0 !important;
+  }
+  .jenga-timetable-print table { width: 100% !important; table-layout: fixed !important; }
+  .jenga-timetable-print thead, .jenga-timetable-print tbody,
+  .jenga-timetable-print tr, .jenga-timetable-print th, .jenga-timetable-print td {
+    break-inside: avoid !important; page-break-inside: avoid !important;
+  }
+}
