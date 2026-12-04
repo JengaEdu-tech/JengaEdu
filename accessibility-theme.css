@@ -1,0 +1,124 @@
+/* JengaEdu accessible colour and readability refresh
+   Visual-only overrides. Existing page structure, module behaviour and print rules remain intact. */
+:root {
+  --ink:#172554 !important; --muted:#475569 !important; --bg:#f1f5f9 !important;
+  --card:#fff !important; --border:#d7dfeb !important; --navy:#101b46 !important;
+  --blue:#1d4ed8 !important; --cyan:#0891b2 !important; --teal:#047857 !important;
+  --purple:#6d28d9 !important; --pink:#be185d !important; --amber:#b45309 !important;
+  --orange:#c2410c !important; --red:#b91c1c !important;
+  --jd-ink:#172554 !important; --jd-muted:#475569 !important;
+  --jd-line:#d7dfeb !important; --jd-surface:#f1f5f9 !important;
+  --j3-ink:#172554 !important; --j3-muted:#475569 !important; --j3-line:#d7dfeb !important;
+}
+body { background:#f1f5f9 !important; color:#1e293b !important; }
+.main { color:#1e293b; }
+#content, #content p, #content label, #content .small, #content .empty,
+#content .section-note, #content .jd-section-note { color:#475569; }
+#content h1, #content h2, #content h3, #content h4,
+.top h1, .section-title h2, .pagehero h2 { color:#172554; }
+#content small, #content .small, #content .jd-module-card .small,
+#content .jd-control-tile p, #content .jd-module-heading p { color:#475569 !important; }
+
+/* Sidebar */
+.sidebar { background:#101b46 !important; color:#fff !important; border-right:1px solid #26386c; }
+.sidebar .brand, .sidebar .brand small, .sidebar .owner-contact-card strong,
+.sidebar .owner-contact-card span, .sidebar .owner-contact-card a,
+.sidebar .nav button, .sidebar .nav .nav-link,
+.sidebar .nav button span, .sidebar .nav .nav-link span { color:#fff !important; }
+.sidebar .brand small, .sidebar .owner-contact-card span,
+.sidebar .sectiontag { color:#cbd5e1 !important; }
+.sidebar .sectiontag { font-size:11px !important; font-weight:850 !important; letter-spacing:.09em; }
+.sidebar .nav button, .sidebar .nav .nav-link {
+  background:transparent !important; border:1px solid transparent !important;
+  font-size:13px !important; font-weight:700 !important; min-height:40px;
+}
+.sidebar .nav button:hover, .sidebar .nav .nav-link:hover {
+  background:#20366f !important; border-color:#38539a !important; color:#fff !important;
+}
+.sidebar .nav button.active, .sidebar .nav .nav-link.active {
+  background:#315fdb !important; border-color:#6d8ff0 !important; color:#fff !important;
+  box-shadow:inset 3px 0 #a5f3fc !important;
+}
+.sidebar .nav button.active *, .sidebar .nav .nav-link.active * { color:#fff !important; }
+.sidebar .owner-contact-card { background:#1c2d60 !important; border:1px solid #3a4f88 !important; }
+.sidebar .owner-contact-card a { color:#fff !important; text-decoration:underline; text-underline-offset:3px; }
+
+/* Dashboard */
+.jd-metric, .jd-section-counts > div, .jd-chart-card,
+.jenga-welcome-card, .jenga-quick-card { background:#fff !important; border-color:#d7dfeb !important; }
+.jd-metric-label, .jd-section-counts label { color:#334155 !important; }
+.jd-metric strong, .jd-section-counts strong { color:#172554 !important; }
+.jd-metric small { color:#475569 !important; }
+.jd-metric-blue { border-top:4px solid #1d4ed8 !important; }
+.jd-metric-teal { border-top:4px solid #047857 !important; }
+.jd-metric-orange { border-top:4px solid #c2410c !important; }
+.jd-metric-purple { border-top:4px solid #6d28d9 !important; }
+.jd-metric-blue .jd-metric-icon { background:#dbeafe !important; color:#1e40af !important; }
+.jd-metric-teal .jd-metric-icon { background:#d1fae5 !important; color:#065f46 !important; }
+.jd-metric-orange .jd-metric-icon { background:#ffedd5 !important; color:#9a3412 !important; }
+.jd-metric-purple .jd-metric-icon { background:#ede9fe !important; color:#5b21b6 !important; }
+.jd-section-counts > div:nth-child(4n+1) > span { background:#dbeafe !important; color:#1e40af !important; }
+.jd-section-counts > div:nth-child(4n+2) > span { background:#d1fae5 !important; color:#065f46 !important; }
+.jd-section-counts > div:nth-child(4n+3) > span { background:#ffedd5 !important; color:#9a3412 !important; }
+.jd-section-counts > div:nth-child(4n+4) > span { background:#ede9fe !important; color:#5b21b6 !important; }
+
+/* Modules, headings, forms and tables */
+.jd-module-card, #content > .card, #content .card {
+  background:#fff !important; border-color:#d7dfeb !important;
+}
+.jd-module-heading h2, .jd-module-card .pagehero h2,
+.jd-module-card .section-title h2, .jd-module-card .kpi h2 { color:#172554 !important; }
+.jd-module-heading p, .jd-module-card .pagehero p { color:#334155 !important; }
+.jd-module-card .field label, .field label { color:#334155 !important; font-weight:750 !important; }
+.jd-module-card input, .jd-module-card select, .jd-module-card textarea,
+#content input, #content select, #content textarea {
+  color:#1e293b !important; background:#fff !important; border-color:#cbd5e1 !important;
+}
+.jd-module-card input::placeholder, #content input::placeholder,
+#content textarea::placeholder { color:#64748b !important; opacity:1; }
+.jd-module-card input:focus, .jd-module-card select:focus,
+.jd-module-card textarea:focus, #content input:focus,
+#content select:focus, #content textarea:focus {
+  border-color:#1d4ed8 !important; box-shadow:0 0 0 3px rgba(29,78,216,.16) !important;
+}
+.jd-module-card thead th, .jd-module-card th, .table th, .tablewrap th {
+  background:#e8eef9 !important; color:#172554 !important; border-color:#cbd5e1 !important;
+}
+.jd-module-card td, .table td, .tablewrap td { color:#334155 !important; border-color:#e2e8f0 !important; }
+.jd-module-card tbody tr:nth-child(even), .table tbody tr:nth-child(even) { background:#f8fafc !important; }
+.jd-module-card tbody tr:hover, .table tbody tr:hover { background:#eff6ff !important; }
+.jd-module-card .small, .jd-module-card .empty,
+.jd-control-tile p, .jd-controls-note { color:#475569 !important; }
+
+/* Buttons and focus */
+button, .btn, input[type="submit"] { font-weight:750; }
+#content button:not(.light):not(.secondary):not(.danger):not(.warning) { color:#fff; }
+button.light, button.secondary {
+  background:#e2e8f0 !important; color:#1e293b !important;
+  border:1px solid #cbd5e1 !important; box-shadow:none !important;
+}
+button.success { background:#047857 !important; color:#fff !important; }
+button.warning { background:#b45309 !important; color:#fff !important; }
+button.danger { background:#b91c1c !important; color:#fff !important; }
+button:focus-visible, a:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  outline:3px solid #1d4ed8 !important; outline-offset:2px !important;
+}
+
+/* Status labels */
+.badge, .fee-status { font-weight:800 !important; border:1px solid rgba(15,23,42,.10); }
+.badge.success, .fee-status.paid { background:#d1fae5 !important; color:#065f46 !important; }
+.badge.warning, .fee-status.partial { background:#ffedd5 !important; color:#9a3412 !important; }
+.badge.danger, .fee-status.overdue { background:#fee2e2 !important; color:#991b1b !important; }
+.badge.info { background:#dbeafe !important; color:#1e40af !important; }
+.jd-chart-card h3 { color:#172554 !important; }
+.jd-chart-card p { color:#475569 !important; }
+@media(max-width:1024px) { .sidebar { background:#101b46 !important; } }
+@media(max-width:720px) {
+  .jd-metric-label, .jd-section-counts label,
+  .jd-module-card .field label, .sidebar .nav button { font-size:13px !important; }
+}
+@media print {
+  /* Existing print document structure and page settings are intentionally untouched. */
+  .sidebar, .mobile-appbar, .sidebar-scrim { display:none !important; }
+}
