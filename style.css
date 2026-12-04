@@ -557,3 +557,124 @@ button.danger { background: linear-gradient(135deg, #dc2626, #ec4899); }
   }
   tr{break-inside:avoid;page-break-inside:avoid;}
 }
+
+
+/* =========================================================
+   JENGAEDU DOCUMENT EXPORT THEME — aligned with style (1)
+   Scoped to printable/downloadable documents so the live
+   dashboard and existing workflows remain unchanged.
+   ========================================================= */
+.jenga-print-document,
+.printreport,
+.report,
+.ranking-analysis,
+.ttprint,
+.question-paper-page,
+.fee-print-sheet,
+.meal-register-print,
+.marks-register-print,
+.class-list-print {
+  font-family: Inter, "DM Sans", Arial, sans-serif !important;
+  color: #14213d !important;
+  background: linear-gradient(145deg,#fff 0%,#f8fbff 58%,#fff8fb 100%) !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+.jenga-print-heading,
+.prhead,
+.schoolhead,
+.rk-banner,
+.qp-schoolhead,
+.tthead {
+  background: linear-gradient(90deg,#ecfeff 0%,#f5f3ff 52%,#fdf2f8 100%) !important;
+  border-bottom: 4px solid #7c3aed !important;
+  color: #173b8f !important;
+}
+.jenga-print-heading h1,
+.prschool,
+.schoolhead h1,
+.qp-school-name,
+.ttbrand {
+  color: #173b8f !important;
+  font-weight: 950 !important;
+}
+.jenga-print-heading p,
+.prsubtitle,
+.qp-motto,
+.ttsub {
+  color: #7c3aed !important;
+  font-weight: 900 !important;
+}
+.jenga-print-meta,
+.prmeta,
+.ttmeta,
+.register-meta {
+  background: linear-gradient(90deg,#ecfeff,#eef2ff,#fdf2f8) !important;
+  border: 1px solid #a5b4fc !important;
+  border-radius: 8px !important;
+  color: #334155 !important;
+}
+.jenga-print-document table th,
+.printreport table th,
+.report table th,
+.ranking-analysis table th,
+.ttable > tbody > tr:first-child th,
+.qp-meta span {
+  background: linear-gradient(135deg,#2563eb,#7c3aed) !important;
+  color: #fff !important;
+  border-color: #8b5cf6 !important;
+}
+.jenga-print-document table td,
+.printreport table td,
+.report table td,
+.ranking-analysis table td {
+  border-color: #cbd5e1 !important;
+}
+.jenga-print-document table tbody tr:nth-child(even) td,
+.printreport table tbody tr:nth-child(even) td,
+.report table tbody tr:nth-child(even) td,
+.ranking-analysis table tbody tr:nth-child(even) td {
+  background: #f3f7ff !important;
+}
+.prstats > div:nth-child(1){background:#dbeafe!important}
+.prstats > div:nth-child(2){background:#dcfce7!important}
+.prstats > div:nth-child(3){background:#fef3c7!important}
+.prstats > div:nth-child(4){background:#fce7f3!important}
+.prstats > div:nth-child(5){background:#ede9fe!important}
+.prrec,.strong-pathway {
+  background: linear-gradient(90deg,#ecfeff,#f5f3ff) !important;
+  border-left: 4px solid #06b6d4 !important;
+}
+.jenga-print-signatures,.prsign,.ttfooter,.qp-teacher-sign {
+  border-top: 2px solid #a5b4fc !important;
+  color: #334155 !important;
+}
+.ttable th,.ttable td { border-color:#a5b4fc !important; }
+.ttable .timecol { background:#e0f2fe !important; color:#173b8f !important; }
+.ttspecial.break td {background:#fef3c7!important;color:#92400e!important}
+.ttspecial.lunch td {background:#fce7f3!important;color:#9d174d!important}
+.ttspecial.prep td {background:#e0e7ff!important;color:#3730a3!important}
+.ttspecial.activity td {background:#dcfce7!important;color:#166534!important}
+.question-paper-page .qp-question {border-color:#c4b5fd!important}
+.question-paper-page .qp-instructions {background:#eff6ff!important;border-left-color:#2563eb!important}
+@media print {
+  *,*:before,*:after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .jenga-print-document,.printreport,.report,.ranking-analysis,
+  .ttprint,.question-paper-page,.fee-print-sheet,
+  .meal-register-print,.marks-register-print,.class-list-print {
+    box-shadow:none !important;
+  }
+  .jenga-print-heading,.prhead,.schoolhead,.rk-banner,.qp-schoolhead {
+    break-inside:avoid !important;
+    page-break-inside:avoid !important;
+  }
+  .jenga-print-document table thead,
+  .printreport table thead,
+  .report table thead {display:table-header-group!important}
+  .jenga-print-document table tr,
+  .printreport table tr,
+  .report table tr {break-inside:avoid!important;page-break-inside:avoid!important}
+}
