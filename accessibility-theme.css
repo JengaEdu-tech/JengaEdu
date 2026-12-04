@@ -122,3 +122,28 @@ select:focus-visible, textarea:focus-visible {
   /* Existing print document structure and page settings are intentionally untouched. */
   .sidebar, .mobile-appbar, .sidebar-scrim { display:none !important; }
 }
+
+
+/* JengaEdu WhatsApp support and subscription renewal alerts */
+.jenga-whatsapp-float{
+  position:fixed;right:20px;bottom:20px;z-index:9998;display:inline-flex;align-items:center;gap:9px;
+  padding:13px 18px;border-radius:999px;background:#128c55;color:#fff!important;font-weight:800;
+  text-decoration:none!important;box-shadow:0 8px 24px rgba(15,90,55,.28);border:2px solid rgba(255,255,255,.9)
+}
+.jenga-whatsapp-float:hover,.jenga-whatsapp-login:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.jenga-whatsapp-login{
+  display:flex;justify-content:center;align-items:center;gap:8px;width:100%;box-sizing:border-box;
+  margin:14px 0 8px;padding:12px 16px;border-radius:12px;background:#128c55;color:#fff!important;
+  text-decoration:none!important;font-weight:800;transition:transform .15s,filter .15s
+}
+.jenga-renew-alert{
+  position:fixed;right:20px;bottom:82px;z-index:10000;background:#c62828!important;color:#fff!important;
+  border:2px solid #fff!important;border-radius:999px;padding:13px 19px;font-weight:900;
+  box-shadow:0 8px 26px rgba(150,0,0,.35);cursor:pointer;animation:jengaRenewPulse 1s infinite;
+}
+@keyframes jengaRenewPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.58;transform:scale(1.045)}}
+@media(max-width:600px){
+ .jenga-whatsapp-float{right:12px;bottom:12px;padding:11px 14px;font-size:13px}
+ .jenga-renew-alert{right:12px;bottom:70px;padding:11px 14px;font-size:12px}
+ .jenga-whatsapp-login{font-size:14px}
+}

@@ -894,7 +894,36 @@ function confirmJengaLogout(){
   openModal(`<h2>Log out of JengaEdu?</h2><p>You will be signed out of this school workspace and returned to the login screen.</p><div class="toolbar"><button class="danger" type="button" onclick="closeModal();logout()">Yes, log out</button><button class="secondary" type="button" onclick="closeModal()">Cancel</button></div>`);
 }
 
+async function refreshJengaSubscriptionRenewalAlert(){
+ try{
+  if(!cloud||!cloudUser||!activeSchool?.id)return;
+  const {data,error}=await cloud.from("school_subscriptions")
+   .select("status,trial_ends_at,current_period_end,grace_ends_at")
+   .eq("school_id",activeSchool.id).maybeSingle();
+  if(error||!data)return;
+  const now=Date.now(), day=86400000;
+  let expiry=null,label="subscription";
+  if(data.status==="trialing"&&data.trial_ends_at){expiry=new Date(data.trial_ends_at).getTime();label="free trial";}
+  else if(data.status==="active"&&data.current_period_end){expiry=new Date(data.current_period_end).getTime();label="paid subscription";}
+  else if(data.status==="past_due"&&data.grace_ends_at){expiry=new Date(data.grace_ends_at).getTime();label="grace period";}
+  const btnId="jengaSubscriptionRenewAlert";
+  let btn=document.getElementById(btnId);
+  if(!expiry||!Number.isFinite(expiry)||expiry-now>14*day||expiry-now< -7*day){
+   if(btn)btn.remove();return;
+  }
+  if(!btn){
+   btn=document.createElement("button");btn.id=btnId;btn.type="button";btn.className="jenga-renew-alert no-print";
+   btn.onclick=()=>show("Billing");
+   document.body.appendChild(btn);
+  }
+  const days=Math.max(0,Math.ceil((expiry-now)/day));
+  btn.textContent=days===0?"🔔 "+label.toUpperCase()+" ENDS TODAY — RENEW":`🔔 ${days} DAY${days===1?"":"S"} LEFT — RENEW SUBSCRIPTION`;
+  btn.setAttribute("aria-label",`${label} expires in ${days} days. Open subscription payments.`);
+ }catch(e){console.warn("Could not refresh subscription reminder",e);}
+}
+
 function show(page){
+  refreshJengaSubscriptionRenewalAlert();
   if(subscriptionRestricted&&page!=="Billing")page="Billing";
   currentPage=page;
   try{
