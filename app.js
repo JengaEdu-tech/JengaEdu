@@ -922,7 +922,6 @@ async function refreshJengaSubscriptionRenewalAlert(){
  }catch(e){console.warn("Could not refresh subscription reminder",e);}
 }
 
-
 function show(page){
   refreshJengaSubscriptionRenewalAlert();
   if(subscriptionRestricted&&page!=="Billing")page="Billing";
@@ -2208,23 +2207,42 @@ async function sendParentPdfDocument(learnerId,html,fileName,documentType){
 async function emailFeeStatement(){const id=document.getElementById("feeStatementLearner")?.value;if(!id)return toast("Select a learner");const l=db.learners.find(x=>String(x.id)===String(id));const html=feeStatementHTML(id),name=`Fee-Statement-${l.adm}-${db.settings.term}-${db.settings.year}.pdf`;closeModal();await sendParentPdfDocument(id,html,name,"fee_statement")}
 async function emailSelectedReport(){const id=document.getElementById("f_rl")?.value,e=document.getElementById("f_re")?.value,l=db.learners.find(x=>String(x.id)===String(id));if(!l)return toast("Select a learner and generate the report first");const html=buildLearnerReportHTML(l,e),exam=db.exams.find(x=>String(x.id)===String(e));await sendParentPdfDocument(id,html,`Report-${l.adm}-${(exam?.name||"Assessment").replace(/[^a-z0-9]+/gi,"-")}.pdf`,"examination_report")}
 async function createReportStyleA4PdfBlob(html,orientation="portrait"){
-  // This deliberately follows downloadReportPDF(): fixed A4 canvas, cloned
-  // document, html2canvas at scale 2, then one full-page jsPDF image.
+  // Every printable/exported document is fitted onto one physical A4 page.
+  // The page keeps its original orientation; long registers are reduced to fit
+  // rather than being split across several pages.
   const markup=String(html||"").trim();
   if(!markup||!markup.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim())throw new Error("Document is empty");
   const isLandscape=String(orientation).toLowerCase()==="landscape";
   const pageWidth=isLandscape?1123:794;
   const pageHeight=isLandscape?794:1123;
+  const pad=18;
+  const contentWidth=pageWidth-pad*2;
   const stage=document.createElement("div");
   stage.className="pdf-export-stage pdf-single-report";
-  stage.style.cssText=`position:fixed!important;left:0!important;top:0!important;width:${pageWidth}px!important;height:${pageHeight}px!important;overflow:hidden!important;background:#fff!important;z-index:2147483647!important;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;`;
+  stage.style.cssText=`position:fixed!important;left:0!important;top:0!important;width:${pageWidth}px!important;height:${pageHeight}px!important;overflow:hidden!important;background:#fff!important;z-index:2147483647!important;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;box-sizing:border-box!important;`;
   const holder=document.createElement("div");
   holder.innerHTML=markup;
   const clone=holder.firstElementChild||holder;
   clone.removeAttribute?.("id");
   clone.querySelectorAll?.(".no-print,.toolbar").forEach(x=>x.remove());
-  // Match the approved report form's fixed page box and internal padding.
-  clone.style.cssText=`box-sizing:border-box!important;width:${pageWidth}px!important;min-height:${pageHeight}px!important;height:${pageHeight}px!important;max-width:none!important;margin:0!important;padding:28px!important;background:#fff!important;display:block!important;visibility:visible!important;opacity:1!important;color:#172033!important;overflow:hidden!important;`;
+  clone.style.cssText=`box-sizing:border-box!important;width:${contentWidth}px!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:12px!important;background:#fff!important;display:block!important;visibility:visible!important;opacity:1!important;color:#172033!important;overflow:visible!important;transform-origin:top left!important;`;
+  // Compact oversized tables and register rows before measuring the full document.
+  const compact=document.createElement("style");
+  compact.textContent=`
+    .pdf-single-report *{box-sizing:border-box!important;}
+    .pdf-single-report table{width:100%!important;max-width:100%!important;border-collapse:collapse!important;table-layout:fixed!important;}
+    .pdf-single-report th,.pdf-single-report td{overflow-wrap:anywhere!important;word-break:normal!important;}
+    .pdf-single-report .jenga-print-heading,.pdf-single-report .schoolhead{margin:0 0 6px!important;padding:5px!important;}
+    .pdf-single-report h1{font-size:18px!important;line-height:1.12!important;margin:2px 0!important;}
+    .pdf-single-report h2{font-size:14px!important;line-height:1.12!important;margin:3px 0!important;}
+    .pdf-single-report p{margin:2px 0!important;}
+    .pdf-single-report th,.pdf-single-report td{padding:3px 4px!important;line-height:1.12!important;}
+    .pdf-single-report .jenga-print-meta,.pdf-single-report .register-meta{padding:5px!important;margin:5px 0!important;gap:5px!important;}
+    .pdf-single-report .blank-cell{height:14px!important;}
+    .pdf-single-report .register-sign,.pdf-single-report .jenga-print-signatures{margin-top:6px!important;padding-top:4px!important;}
+    .pdf-single-report .ttable th,.pdf-single-report .ttable td{padding:3px!important;}
+  `;
+  stage.appendChild(compact);
   stage.appendChild(clone);
   document.body.appendChild(stage);
   try{
@@ -2232,7 +2250,13 @@ async function createReportStyleA4PdfBlob(html,orientation="portrait"){
     await Promise.all(Array.from(clone.querySelectorAll?.("img")||[]).map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000)})));
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(typeof html2canvas!=="function")throw new Error("html2canvas unavailable");
-    const canvas=await html2canvas(clone,{scale:2,useCORS:true,allowTaint:false,backgroundColor:"#ffffff",logging:false,scrollX:0,scrollY:0,width:pageWidth,height:pageHeight,windowWidth:pageWidth,windowHeight:pageHeight});
+    // Measure natural content and scale it uniformly into the single A4 page.
+    clone.style.transform="none";
+    const naturalWidth=Math.max(contentWidth,clone.scrollWidth,clone.getBoundingClientRect().width);
+    const naturalHeight=Math.max(1,clone.scrollHeight,clone.getBoundingClientRect().height);
+    const scale=Math.min(contentWidth/naturalWidth,(pageHeight-pad*2)/naturalHeight,1);
+    clone.style.transform=`scale(${scale})`;
+    const canvas=await html2canvas(stage,{scale:2,useCORS:true,allowTaint:false,backgroundColor:"#ffffff",logging:false,scrollX:0,scrollY:0,width:pageWidth,height:pageHeight,windowWidth:pageWidth,windowHeight:pageHeight});
     if(!canvas.width||!canvas.height)throw new Error("Empty canvas");
     const PDF=window.jspdf?.jsPDF;
     if(!PDF)throw new Error("jsPDF unavailable");
@@ -2243,21 +2267,15 @@ async function createReportStyleA4PdfBlob(html,orientation="portrait"){
 }
 async function downloadPrintableDocument(html,filename,orientation="landscape"){
   try{
-    // Long registers must paginate instead of being captured into one fixed A4
-    // canvas. Single-page certificates, fee structures and learner reports keep
-    // their established fixed-page export path.
-    const isMultiPageRegister=/(class-list-print|manual-fee-sheet|marks-register-print|fee-print-sheet|meal-register-print)/i.test(String(html||""));
-    const blob=isMultiPageRegister
-      ? await renderPrintableDocumentBlob(html,orientation)
-      : await createReportStyleA4PdfBlob(html,orientation);
+    const blob=await createReportStyleA4PdfBlob(html,orientation);
     const url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download=String(filename||"school-document.pdf");
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
-    toast("Downloaded using the same A4 PDF method as the learner report form.");
+    toast("Downloaded as a single A4 page.");
     return true;
   }catch(err){
-    console.error("Report-style A4 PDF export failed:",err);
+    console.error("Single-page A4 PDF export failed:",err);
     toast("PDF generation failed. Please check the browser PDF libraries and try again.");
     return false;
   }
