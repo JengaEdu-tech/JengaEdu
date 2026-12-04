@@ -922,6 +922,7 @@ async function refreshJengaSubscriptionRenewalAlert(){
  }catch(e){console.warn("Could not refresh subscription reminder",e);}
 }
 
+
 function show(page){
   refreshJengaSubscriptionRenewalAlert();
   if(subscriptionRestricted&&page!=="Billing")page="Billing";
