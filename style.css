@@ -1781,3 +1781,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     break-inside: avoid !important; page-break-inside: avoid !important;
   }
 }
+
+
+/* JengaEdu 2027 vibrant accessible workspace palette */
+:root{--j-yellow:#facc15;--j-red:#dc2626;--j-green:#16a34a;--j-blue:#2563eb;--j-pink:#ec4899;--j-black:#111827;--j-white:#fff}
+body{background:#f5f8ff;color:var(--j-black)}
+.sidebar{background:linear-gradient(180deg,#111827 0%,#172554 55%,#1e3a8a 100%);border-right:4px solid var(--j-yellow)}
+.sidebar .nav button.active{background:var(--j-yellow);color:#111827;font-weight:900}
+.sidebar .nav button:hover{background:#ec4899;color:#fff}
+.main .pagehero{border-left:6px solid var(--j-green);background:linear-gradient(110deg,#fff 0%,#eff6ff 58%,#fdf2f8 100%);border-radius:16px;padding:20px}
+.card{border-radius:16px;box-shadow:0 8px 28px rgba(15,23,42,.07)}
+button:not(.secondary):not(.light):not(.danger){background:var(--j-blue)}
+button.success{background:var(--j-green)!important}
+button.warning{background:var(--j-yellow)!important;color:#111827!important}
+.assessment-paths .card:nth-child(1){border-top:5px solid var(--j-blue)}.assessment-paths .card:nth-child(2){border-top:5px solid var(--j-green)}.assessment-paths .card:nth-child(3){border-top:5px solid var(--j-red)}
+.assessment-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}.assessment-summary>div{padding:15px;border-radius:12px;background:linear-gradient(135deg,#eff6ff,#fdf2f8);display:flex;flex-direction:column}.assessment-summary b{font-size:24px;color:#1d4ed8}.assessment-summary span{font-size:12px;color:#475569}
+@media(max-width:700px){.assessment-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
