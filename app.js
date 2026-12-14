@@ -1410,7 +1410,7 @@ async function uploadLearnerPhoto(id,input){try{const l=db.learners.find(x=>Stri
 function schoolLogoHTML(cls="document-school-logo"){const src=db.settings.logoData||db.settings.logoUrl||"";return src?`<img class="${cls}" src="${esc(src)}" alt="School logo">`:""}
 function learnerForm(id="",initialClass="Grade 1"){
   let x=db.learners.find(a=>a.id===id)||{adm:nextAdmissionNumber(initialClass),name:"",birthEntryNo:"",entryNo:"",assessmentNo:"",gender:"Male",class:initialClass,dob:"",admissionDate:new Date().toISOString().slice(0,10),parent:"",phone:"",address:""};
-  openModal(`<h2>${id?"Edit":"Add"} Learner</h2><p class="small">Start with the essentials. You can add the remaining details later.</p><div class="formgrid">${field("Admission Number","adm",x.adm)}${field("Full Name","name",x.name)}${field("Class","class",x.class,"select",classes)}${field("Gender","gender",x.gender||"Not recorded","select",["Male","Female","Not recorded"])}${field("Parent/Guardian (optional)","parent",x.parent)}${field("Phone (optional)","phone",x.phone)}</div><div class="learner-photo-upload"><label><b>Learner photograph</b></label>${x.photoData?`<img class="learner-photo-preview" src="${esc(x.photoData)}" alt="Learner photo">`:'<p class="small">No learner photo uploaded.</p>'}${id?`<button type="button" class="light" onclick="document.getElementById('learnerPhoto_${id}').click()">📷 Upload / Change Learner Photo</button><input id="learnerPhoto_${id}" type="file" accept="image/*" hidden onchange="uploadLearnerPhoto('${id}',this)">`:'<p class="small">Save the learner first, then edit the learner to upload a photograph.</p>'}</div><details style="margin-top:12px"><summary><b>More learner details (optional)</b></summary><div class="formgrid" style="margin-top:12px">${field("Birth Entry Number (Birth Certificate No.)","birthEntryNo",x.birthEntryNo||"")}${field("Entry Number","entryNo",x.entryNo||"")}${field("KNEC Assessment No. (optional)","assessmentNo",x.assessmentNo||"")}${field("Stream (optional)","stream",x.stream||"")}${field("Date of Birth","dob",x.dob,"date")}${field("Date of Admission","admissionDate",x.admissionDate||"","date")}${field("Parent/Guardian Email (optional)","parentEmail",x.parentEmail||"")}${field("Address (optional)","address",x.address)}</div></details><div class="toolbar"><button onclick="saveLearner('${id}')">Save Learner</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`);
+  openModal(`<h2>${id?"Edit":"Add"} Learner</h2><p class="small">Start with the essentials. You can add the remaining details later.</p><div class="formgrid">${field("Admission Number","adm",x.adm)}${field("Full Name","name",x.name)}${field("Class","class",x.class,"select",classes)}${field("Gender","gender",x.gender||"Not recorded","select",["Male","Female","Not recorded"])}${field("Parent/Guardian (optional)","parent",x.parent)}${field("Parent / Guardian Phone (for results portal)","phone",x.phone)}</div><div class="learner-photo-upload"><label><b>Learner photograph</b></label>${x.photoData?`<img class="learner-photo-preview" src="${esc(x.photoData)}" alt="Learner photo">`:'<p class="small">No learner photo uploaded.</p>'}${id?`<button type="button" class="light" onclick="document.getElementById('learnerPhoto_${id}').click()">📷 Upload / Change Learner Photo</button><input id="learnerPhoto_${id}" type="file" accept="image/*" hidden onchange="uploadLearnerPhoto('${id}',this)">`:'<p class="small">Save the learner first, then edit the learner to upload a photograph.</p>'}</div><details style="margin-top:12px"><summary><b>More learner details (optional)</b></summary><div class="formgrid" style="margin-top:12px">${field("Birth Entry Number (Birth Certificate No.)","birthEntryNo",x.birthEntryNo||"")}${field("Entry Number","entryNo",x.entryNo||"")}${field("KNEC Assessment No. (optional)","assessmentNo",x.assessmentNo||"")}${field("Stream (optional)","stream",x.stream||"")}${field("Date of Birth","dob",x.dob,"date")}${field("Date of Admission","admissionDate",x.admissionDate||"","date")}${field("Parent/Guardian Email (optional)","parentEmail",x.parentEmail||"")}${field("Address (optional)","address",x.address)}</div></details><div class="toolbar"><button onclick="saveLearner('${id}')">Save Learner</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`);
   if(!id){const cls=document.getElementById("f_class"),adm=document.getElementById("f_adm");if(cls&&adm)cls.addEventListener("change",()=>{adm.value=nextAdmissionNumber(cls.value)})}
 }
 async function saveLearner(id){
@@ -1456,10 +1456,12 @@ function Exams(){
     <td><b>${esc(e.name||"")}</b></td>
     <td><span class="badge bright">${esc(e.type||"Other")}</span></td>
     <td>${esc(e.term||"")}</td><td>${esc(String(e.year||""))}</td>
+    <td><span class="badge ${e.publishToParents===true?"bright":""}">${e.publishToParents===true?"Published":"Private"}</span></td>
+    <td><button class="${e.publishToParents===true?"danger":"success"} light" onclick="toggleExamPublication('${esc(e.id)}')">${e.publishToParents===true?"Unpublish":"Publish to parents"}</button></td>
   </tr>`).join("");
   document.getElementById("content").innerHTML=`<div class="card">
     <div class="pagehero">
-      <div><h2>Exams & Assessments</h2><p>Create an exam by entering its name and selecting its type. The selected exam name and type are shown throughout Marks, Reports and Rankings.</p></div>
+      <div><h2>Exams & Assessments</h2><p>Create an exam by entering its name and selecting its type. Publish results only after checking marks and reports; published assessments become available in the public Parent Results Portal.</p></div>
       <span class="badge bright">Assessment Manager</span>
     </div>
     <div class="formgrid">
@@ -1470,10 +1472,24 @@ function Exams(){
     </div>
     <div class="toolbar" style="margin-top:12px"><button onclick="addExam()">Create Exam</button></div>
     <div class="tablewrap" style="margin-top:15px"><table class="table">
-      <tr><th>Exam Name</th><th>Type</th><th>Term</th><th>Year</th></tr>
-      ${rows||`<tr><td colspan="4"><div class="empty">No exams created yet.</div></td></tr>`}
+      <tr><th>Exam Name</th><th>Type</th><th>Term</th><th>Year</th><th>Parent access</th><th>Action</th></tr>
+      ${rows||`<tr><td colspan="6"><div class="empty">No exams created yet.</div></td></tr>`}
     </table></div>
   </div>`;
+}
+async function toggleExamPublication(examId){
+  const exam=(db.exams||[]).find(x=>String(x.id)===String(examId));
+  if(!exam)return;
+  const publish=exam.publishToParents!==true;
+  const promptText=publish
+    ? `Publish ${exam.name||"this assessment"} to the public Parent Results Portal? Parents who verify their learner's details will be able to view and download the report.`
+    : `Hide ${exam.name||"this assessment"} from the public Parent Results Portal?`;
+  if(!confirm(promptText))return;
+  exam.publishToParents=publish;
+  const saved=await save();
+  if(saved===false){exam.publishToParents=!publish;toast("Could not save the publication setting. Please retry.");return;}
+  audit(`${publish?"Published":"Unpublished"} parent results: ${exam.name||examId}`);
+  Exams();toast(publish?"Results published to the Parent Results Portal":"Results hidden from parents");
 }
 function addExam(){
   const name=v("en").trim(),type=v("etype"),term=v("et"),year=v("ey");
