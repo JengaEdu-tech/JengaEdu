@@ -3110,13 +3110,42 @@ function ttmSaveGroup(){
 }
 
 
-/* Automatic visual theme rotation. Theme preference is local to this browser only. */
+/* JengaEdu theme engine: persistent manual selection + reliable automatic rotation. */
 (function initJengaEduThemeRotation(){
   const themes=["ocean","sunrise","berry","lime","cobalt"];
+  const storageKey="jengaedu_visual_theme_v2";
+  const lockKey="jengaedu_visual_theme_locked_v2";
   let index=0,locked=false,timer=null;
-  function apply(){document.body.dataset.jengaTheme=themes[index];const btn=document.getElementById("jengaThemeCycle");if(btn)btn.textContent=(locked?"🔒 Theme locked · ":"🎨 Theme · ")+themes[index].charAt(0).toUpperCase()+themes[index].slice(1)}
-  function rotate(){if(!locked){index=(index+1)%themes.length;apply()}}
-  function start(){if(timer)clearInterval(timer);timer=setInterval(rotate,180000)}
-  function mount(){if(!document.body||document.getElementById("jengaThemeCycle"))return;const b=document.createElement("button");b.id="jengaThemeCycle";b.type="button";b.className="theme-cycle-control";b.title="Tap to change theme; tap again to lock or unlock automatic colour rotation";b.addEventListener("click",()=>{if(!locked){index=(index+1)%themes.length;locked=true}else{locked=false;index=(index+1)%themes.length;start()}apply()});document.body.appendChild(b);apply();start()}
+  try {
+    const saved=localStorage.getItem(storageKey);
+    if(themes.includes(saved)) index=themes.indexOf(saved);
+    locked=localStorage.getItem(lockKey)==="true";
+  } catch (_) {}
+  function apply(){
+    const theme=themes[index];
+    document.body.dataset.jengaTheme=theme;
+    document.documentElement.dataset.jengaTheme=theme;
+    try { localStorage.setItem(storageKey,theme); } catch (_) {}
+    const btn=document.getElementById("jengaThemeCycle");
+    if(btn){
+      const label=theme.charAt(0).toUpperCase()+theme.slice(1);
+      btn.textContent=(locked?"🔒 Theme · ":"🎨 Theme · ")+label;
+      btn.setAttribute("aria-label",`Current theme ${label}. Tap to change theme. Double tap to ${locked?"resume":"pause"} automatic rotation.`);
+      btn.title="Tap to change theme. Double-tap to pause or resume automatic rotation.";
+    }
+  }
+  function rotate(){if(!locked){index=(index+1)%themes.length;apply();}}
+  function start(){if(timer)clearInterval(timer);timer=setInterval(rotate,180000);}
+  function mount(){
+    if(!document.body)return;
+    let b=document.getElementById("jengaThemeCycle");
+    if(!b){
+      b=document.createElement("button");b.id="jengaThemeCycle";b.type="button";b.className="theme-cycle-control";
+      b.addEventListener("click",()=>{index=(index+1)%themes.length;apply();});
+      b.addEventListener("dblclick",()=>{locked=!locked;try{localStorage.setItem(lockKey,String(locked));}catch(_){};if(!locked)start();else if(timer){clearInterval(timer);timer=null;}apply();});
+      document.body.appendChild(b);
+    }
+    apply();if(!locked)start();
+  }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
 })();
