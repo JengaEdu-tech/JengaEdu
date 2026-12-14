@@ -26,7 +26,9 @@
   <link rel="stylesheet" href="phase2-dashboard.css?v=20261203-remodel">
   <link rel="stylesheet" href="phase3-modules.css?v=20261122-phase3">
   <link rel="stylesheet" href="phase4-controls.css?v=20261122-phase4">
-  <link rel="stylesheet" href="accessibility-theme.css?v=20261204-accessibility" media="screen">\n  <link rel="stylesheet" href="jengaedu-sidebar-refresh.css?v=20261214-school-profile">
+  <link rel="stylesheet" href="accessibility-theme.css?v=20261204-accessibility" media="screen">
+  <link rel="stylesheet" href="jengaedu-sidebar-refresh.css?v=20261214-school-profile">
+  <link rel="stylesheet" href="jengaedu-visual-refresh.css?v=20261214-premium-mobile">
 </head>
 <body>
   <!-- ================= LOGIN ================= -->
@@ -90,6 +92,13 @@
       <button type="button" class="mobile-logout" onclick="logout()" aria-label="Log out">↗</button>
     </div>
     <button type="button" class="sidebar-scrim no-print" id="sidebarScrim" aria-label="Close navigation" onclick="toggleJengaSidebar(false)"></button>
+    <nav class="jenga-mobile-dock no-print" aria-label="Quick navigation">
+      <button type="button" class="is-active" data-mobile-page="Dashboard" onclick="jengaMobileNavigate('Dashboard',this)"><span>⌂</span><small>Home</small></button>
+      <button type="button" data-mobile-page="Learners" onclick="jengaMobileNavigate('Learners',this)"><span>♙</span><small>Learners</small></button>
+      <button type="button" data-mobile-page="Attendance" onclick="jengaMobileNavigate('Attendance',this)"><span>✓</span><small>Attendance</small></button>
+      <button type="button" data-mobile-page="Exams" onclick="jengaMobileNavigate('Exams',this)"><span>▤</span><small>Exams</small></button>
+      <button type="button" data-mobile-page="More" onclick="toggleJengaSidebar()"><span>☷</span><small>More</small></button>
+    </nav>
 
     <aside class="sidebar no-print">
       <div class="brand" id="jengaEduSidebarBrand">
@@ -237,6 +246,12 @@
 
   <script src="app.js?v=20261214-live-marks-grading-security"></script>
   <script>
+    function jengaMobileNavigate(page, button) {
+      if (typeof show === 'function') show(page);
+      document.querySelectorAll('.jenga-mobile-dock button').forEach(item => item.classList.toggle('is-active', item === button));
+      toggleJengaSidebar(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     function toggleJengaSidebar(force) {
       const side = document.querySelector('.sidebar');
       const scrim = document.getElementById('sidebarScrim');

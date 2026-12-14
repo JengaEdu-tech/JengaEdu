@@ -131,3 +131,72 @@
  .grid .stat{padding:11px!important}
  .jd-metrics{gap:9px!important}
 }
+
+/* Premium responsive workspace refinement — December 2026.
+   Additive presentation layer; no application data or business logic is changed. */
+@media screen and (max-width:700px){
+  .mobile-appbar{position:sticky!important;top:0!important;height:58px!important;padding:0 13px!important;background:rgba(255,255,255,.96)!important;backdrop-filter:blur(14px);}
+  .sidebar{position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:0!important;
+    width:min(300px,88vw)!important;height:100dvh!important;max-height:none!important;overflow-y:auto!important;
+    z-index:45!important;transform:translateX(-105%)!important;transition:transform .24s ease!important;
+    padding:14px 12px 28px!important;border-radius:0 18px 18px 0!important;}
+  .sidebar.sidebar-open{transform:translateX(0)!important}
+  .sidebar .nav{display:flex!important;flex-direction:column!important;gap:2px!important}
+  .sidebar .nav button,.sidebar .nav .nav-link{width:100%!important;min-height:42px!important;font-size:12px!important;padding:10px 12px!important}
+  .sidebar .sectiontag{margin:17px 9px 6px!important}
+  .sidebar-scrim.scrim-open{display:block!important;position:fixed!important;inset:0!important;z-index:40!important;
+    background:rgba(9,20,45,.52)!important;border:0!important;border-radius:0!important}
+  .main{padding:12px 11px 100px!important;width:100%!important;margin:0!important}
+  .jenga-platform-banner{padding:16px!important;border-radius:17px!important;margin:0 0 11px!important}
+  .jenga-platform-inner{gap:12px!important;align-items:flex-start!important}
+  .jenga-brand-lockup{gap:9px!important}
+  .jenga-mark{width:39px!important;height:39px!important;flex:0 0 39px!important}
+  .jenga-platform-banner h1{font-size:20px!important}
+  .jenga-platform-banner p{font-size:11px!important}
+  .jenga-school-chip{width:auto!important;max-width:48%!important;padding:8px 10px!important}
+  .jenga-school-chip small{font-size:8px!important}
+  .jenga-school-chip strong{font-size:10px!important;overflow-wrap:anywhere}
+  .jenga-welcome-grid{grid-template-columns:1fr 1fr!important;gap:9px!important;margin-bottom:12px!important}
+  .jenga-welcome-card,.jenga-quick-card{padding:12px!important;border-radius:14px!important;min-width:0!important}
+  .jenga-welcome-card h2{font-size:14px!important;line-height:1.25!important}
+  .jenga-welcome-card p{font-size:10px!important;line-height:1.45!important}
+  .jenga-quick-card h3{font-size:11px!important}
+  .jenga-module-pills{gap:5px!important}
+  .jenga-module-pill{font-size:9px!important;padding:5px 6px!important}
+  .top{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;
+    gap:8px!important;padding:12px 2px!important;margin:0 0 10px!important}
+  .top h1{font-size:20px!important;line-height:1.2!important}
+  .top .small{font-size:10px!important;line-height:1.4!important}
+  .top .toolbar{display:flex!important;flex-wrap:nowrap!important;gap:5px!important}
+  .top .toolbar button{font-size:10px!important;padding:8px 9px!important;white-space:nowrap}
+  #content{min-width:0!important;overflow-x:hidden!important}
+  #content .card{padding:13px!important;margin-bottom:11px!important;border-radius:14px!important}
+  #content h2{font-size:17px}
+  #content h3{font-size:14px}
+  #content .grid,#content .two{gap:9px!important}
+  #content input,#content select,#content textarea{font-size:14px!important;min-height:40px}
+  #content button{min-height:38px;max-width:100%;white-space:normal}
+  #content .tablewrap{width:100%!important;max-width:100%!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+  #content table{min-width:620px}
+  .app-footer{font-size:10px!important;line-height:1.5!important;margin:14px 0 5px!important}
+  .jenga-mobile-dock{position:fixed!important;left:9px!important;right:9px!important;bottom:max(8px,env(safe-area-inset-bottom))!important;
+    z-index:32!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:3px!important;
+    padding:7px 5px!important;border:1px solid rgba(210,220,236,.9)!important;border-radius:17px!important;
+    background:rgba(255,255,255,.96)!important;backdrop-filter:blur(18px)!important;
+    box-shadow:0 8px 28px rgba(24,42,78,.18)!important}
+  .jenga-mobile-dock button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+    gap:2px!important;min-width:0!important;min-height:46px!important;padding:4px 2px!important;border:0!important;
+    border-radius:11px!important;background:transparent!important;color:#52627c!important;box-shadow:none!important}
+  .jenga-mobile-dock button span{font-size:19px!important;line-height:1.1!important}
+  .jenga-mobile-dock button small{font-size:9px!important;font-weight:750!important;line-height:1.2!important}
+  .jenga-mobile-dock button.is-active{background:linear-gradient(120deg,#e7efff,#e4fbf5)!important;color:#1746a2!important}
+  .theme-cycle-control{bottom:75px!important;right:11px!important;z-index:31!important}
+}
+@media screen and (min-width:701px){.jenga-mobile-dock{display:none!important}}
+@media screen and (max-width:380px){
+  .jenga-welcome-grid{grid-template-columns:1fr!important}
+  .jenga-school-chip{max-width:46%!important}
+  .top{align-items:flex-start!important}
+  .top .toolbar button{padding:7px!important;font-size:9px!important}
+}
+@media print{.jenga-mobile-dock{display:none!important}}
