@@ -588,10 +588,8 @@ function section(c){return ecde.includes(c)?"ECDE":junior.includes(c)?"Junior":s
 function feeFor(c,year=db.settings.year,term=db.settings.term){let k=ensurePeriodConfig(year,term);return Number(db.fees.byPeriod[k]?.[c]||0)}
 async function login(){
  const email=document.getElementById("loginUser").value.trim(),password=document.getElementById("loginPass").value;
- const phoneInput=document.getElementById("loginPhone")?.value||"",phone=normalizeKenyanPhone(phoneInput);
  if(!cloudConfigured()){toast("JengaEdu cloud connection is unavailable. Contact the platform creator.");return}
  if(!email||!password){toast("Enter your Supabase email and password");return}
- if(!phone){toast("Enter a valid Kenyan phone number, for example 0712345678 or +254712345678");return}
  const button=document.getElementById("loginButton");
  if(button){button.disabled=true;button.textContent="Signing in…";}
  let r;
@@ -599,14 +597,11 @@ async function login(){
  if(r.error){toast(r.error);if(button){button.disabled=false;button.textContent="Sign In";}return}
  stopCloudRefresh();db=createFreshSchoolWorkspace(activeSchool.name);localStorage.setItem(KEY,JSON.stringify(db));
  cloudReady=false;
- // Store the verified-format contact number in the authenticated user's metadata.
- const phoneUpdate=await cloud.auth.updateUser({data:{phone}});
- if(phoneUpdate.error){console.warn("Could not save login phone:",phoneUpdate.error.message);}
  await checkSubscriptionAccess(activeSchool.id);
  if(!subscriptionRestricted){cloudReady=await cloudLoad();}else{cloudReady=false;}
- if(db&&db.settings){db.settings.phone=phone;}
  if(!subscriptionRestricted)startCloudRefresh();
  currentUser={username:cloudUser.user_metadata?.full_name||"Authenticated staff",role:cloudStaffRole||"Authenticated User",id:cloudUser.id};
+ renderJengaSidebarIdentity();
  await refreshStaffNavVisibility();
  document.getElementById("login").classList.add("hidden");
  document.getElementById("app").classList.remove("hidden");
