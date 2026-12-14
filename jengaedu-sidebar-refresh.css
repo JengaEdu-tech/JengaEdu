@@ -1,0 +1,46 @@
+/* JengaEdu premium sidebar identity refresh — additive, preserving navigation and app logic */
+.sidebar .brand{
+  padding:12px 12px 15px!important;
+  margin:0 0 12px!important;
+  border-bottom:1px solid rgba(255,255,255,.13);
+  font-size:19px!important;
+  line-height:1.15;
+  letter-spacing:-.45px;
+}
+.sidebar .brand:before{
+  content:"J";
+  display:inline-grid;place-items:center;
+  width:34px;height:34px;margin:0 9px 0 0;vertical-align:middle;
+  border-radius:11px;background:linear-gradient(140deg,#fff,#dff8f0);
+  color:#087e73;font-size:21px;font-weight:900;
+  box-shadow:0 5px 14px rgba(0,0,0,.16);
+}
+.sidebar .brand small{display:block;margin:7px 0 0 43px!important;color:#c8ddf4!important;font-size:10px!important;line-height:1.45}
+.jd-sidebar-profile{
+  margin:0 2px 13px;padding:12px;
+  border:1px solid rgba(255,255,255,.16);border-radius:15px;
+  background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.055));
+  box-shadow:0 9px 22px rgba(5,17,49,.15);
+}
+.jd-sidebar-profile-top{display:flex;align-items:center;gap:9px;min-width:0}
+.jd-school-avatar{width:37px;height:37px;flex:0 0 37px;display:grid;place-items:center;border-radius:11px;background:#e1f7ef;color:#087e73;font-size:18px}
+.jd-school-meta,.jd-user-meta{display:flex;flex:1;flex-direction:column;min-width:0;gap:3px}
+.jd-school-meta small{font-size:9px;letter-spacing:1px;font-weight:800;color:#a9d9d1}
+.jd-school-meta strong{font-size:12px;line-height:1.35;color:#fff;overflow-wrap:anywhere}
+.jd-active-indicator{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#55e2ad;box-shadow:0 0 0 4px rgba(85,226,173,.13)}
+.jd-sidebar-user{display:flex;align-items:center;gap:9px;margin-top:12px;padding-top:11px;border-top:1px solid rgba(255,255,255,.13)}
+.jd-user-avatar{width:29px;height:29px;display:grid;place-items:center;flex:0 0 29px;border-radius:50%;background:linear-gradient(135deg,#b8e8ff,#d6f6e8);color:#173d63;font-size:12px;font-weight:900}
+.jd-user-meta strong{font-size:11px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jd-user-meta small{font-size:10px;color:#c3d5eb;text-transform:capitalize}
+.jd-switch-school{width:100%;margin-top:11px;padding:8px 9px;border:1px solid rgba(255,255,255,.2);border-radius:9px;background:rgba(8,20,54,.25);color:#eaf4ff;font-size:10px;font-weight:700;text-align:left;cursor:pointer}
+.jd-switch-school:hover{background:rgba(255,255,255,.14)}
+.jd-sidebar-support{display:flex;align-items:center;gap:9px;margin:0 2px 15px;padding:9px 10px;border:1px solid rgba(104,229,199,.2);border-radius:11px;background:rgba(8,125,112,.19);color:#fff;text-decoration:none}
+.jd-support-icon{width:27px;height:27px;display:grid;place-items:center;border-radius:9px;background:#bdf4e3;color:#087e73;font-weight:900}
+.jd-sidebar-support>span:nth-child(2){display:flex;flex:1;flex-direction:column;gap:2px}
+.jd-sidebar-support strong{font-size:10px}
+.jd-sidebar-support small{font-size:9px;color:#c6e9e4}
+.jd-support-arrow{font-size:15px;color:#a9f0dc}
+@media(max-width:700px){
+ .sidebar .brand{padding:10px 12px 13px!important}
+ .jd-sidebar-profile{margin-bottom:11px}
+}

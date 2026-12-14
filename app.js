@@ -60,11 +60,28 @@ function preferredSchoolMembership(memberships){
   const remembered=localStorage.getItem(activeSchoolStorageKey());
   return memberships.find(m=>String(m.school_id)===String(remembered))||memberships[0]||null;
 }
+function renderJengaSidebarIdentity(){
+  const schoolNode=document.getElementById("jdActiveSchoolName");
+  const userNode=document.getElementById("jdSidebarUserName");
+  const roleNode=document.getElementById("jdSidebarUserRole");
+  const initialNode=document.getElementById("jdSidebarUserInitial");
+  const switchButton=document.getElementById("schoolWorkspaceSwitch");
+  const schoolName=String(activeSchool?.name||db?.settings?.school||"School workspace").trim();
+  const userName=String(currentUser?.username||cloudUser?.user_metadata?.full_name||cloudUser?.email?.split("@")[0]||"School member").trim();
+  const role=String(currentUser?.role||activeSchool?.role||cloudStaffRole||"School member").replace(/[_-]+/g," ").replace(/\\b\\w/g,c=>c.toUpperCase());
+  if(schoolNode)schoolNode.textContent=schoolName;
+  if(userNode)userNode.textContent=userName;
+  if(roleNode)roleNode.textContent=role;
+  if(initialNode)initialNode.textContent=(userName.charAt(0)||"U").toUpperCase();
+  if(switchButton)switchButton.textContent="⇄ Switch school workspace";
+}
 async function activateSchoolMembership(membership,{navigate=true}={}){
   if(!membership?.school_id||!membership.schools?.id)throw new Error("A valid active school membership is required");
   stopCloudRefresh();
   activeSchool={id:membership.school_id,name:membership.schools.name,role:membership.role};
   SHARED_STATE_ID=membership.school_id;cloudStaffRole=membership.role;
+  renderJengaSidebarIdentity();
+  renderJengaSidebarIdentity();
   localStorage.setItem(activeSchoolStorageKey(cloudUser?.id),String(membership.school_id));
   const switchButton=document.getElementById("schoolWorkspaceSwitch");if(switchButton)switchButton.textContent="⇄ "+activeSchool.name;
   cloudReady=false;cloudBaseDb=null;cloudLastUpdatedAt=0;
@@ -653,6 +670,7 @@ async function completeRestoredSession(user){
   const membership=preferredSchoolMembership(memberships);
   if(!membership){if(invitationToken)toast("No active school membership was created. Contact the school administrator.");else toast("This account has no active school workspace.");return;}
   currentUser={username:user.user_metadata?.full_name||"Staff",role:membership.role,id:user.id};
+  renderJengaSidebarIdentity();
   await activateSchoolMembership(membership,{navigate:false});
   await refreshStaffNavVisibility();
   document.getElementById("login").classList.add("hidden");document.getElementById("app").classList.remove("hidden");

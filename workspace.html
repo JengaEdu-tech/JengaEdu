@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="phase2-dashboard.css?v=20261203-remodel">
   <link rel="stylesheet" href="phase3-modules.css?v=20261122-phase3">
   <link rel="stylesheet" href="phase4-controls.css?v=20261122-phase4">
-  <link rel="stylesheet" href="accessibility-theme.css?v=20261204-accessibility" media="screen">
+  <link rel="stylesheet" href="accessibility-theme.css?v=20261204-accessibility" media="screen">\n  <link rel="stylesheet" href="jengaedu-sidebar-refresh.css?v=20261214-school-profile">
 </head>
 <body>
   <!-- ================= LOGIN ================= -->
@@ -103,13 +103,28 @@
         <small>ECDE • Primary • Junior • Senior Secondary</small>
       </div>
 
-      <button type="button" class="secondary switch-btn" id="schoolWorkspaceSwitch" onclick="switchSchoolWorkspace()">⇄ Switch school workspace</button>
+      <section class="jd-sidebar-profile" aria-label="Active school and signed-in user">
+        <div class="jd-sidebar-profile-top">
+          <span class="jd-school-avatar" aria-hidden="true">🏫</span>
+          <span class="jd-school-meta">
+            <small>ACTIVE SCHOOL</small>
+            <strong id="jdActiveSchoolName">Loading school…</strong>
+          </span>
+          <span class="jd-active-indicator" title="Workspace active"></span>
+        </div>
+        <div class="jd-sidebar-user">
+          <span class="jd-user-avatar" id="jdSidebarUserInitial">U</span>
+          <span class="jd-user-meta">
+            <strong id="jdSidebarUserName">Signed-in user</strong>
+            <small id="jdSidebarUserRole">School member</small>
+          </span>
+        </div>
+        <button type="button" class="jd-switch-school" id="schoolWorkspaceSwitch" onclick="switchSchoolWorkspace()">⇄ Switch school workspace</button>
+      </section>
 
-      <div class="owner-contact-card" aria-label="JengaEdu support contacts">
-        <strong>Need help?</strong>
-        <span>Contact JengaEdu support</span>
-        <a href="https://wa.me/254718134443" target="_blank" rel="noopener noreferrer">💬 WhatsApp: 0718 134 443</a>
-      </div>
+      <a class="jd-sidebar-support" href="https://wa.me/254718134443?text=Hello%20JengaEdu%20Support%2C%20I%20need%20assistance." target="_blank" rel="noopener noreferrer" aria-label="Contact JengaEdu support on WhatsApp">
+        <span class="jd-support-icon">?</span><span><strong>Need help?</strong><small>Chat with JengaEdu support</small></span><span class="jd-support-arrow">↗</span>
+      </a>
 
       <div class="sectiontag">Main</div>
       <div class="nav">
