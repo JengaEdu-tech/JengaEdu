@@ -1797,3 +1797,25 @@ button.warning{background:var(--j-yellow)!important;color:#111827!important}
 .assessment-paths .card:nth-child(1){border-top:5px solid var(--j-blue)}.assessment-paths .card:nth-child(2){border-top:5px solid var(--j-green)}.assessment-paths .card:nth-child(3){border-top:5px solid var(--j-red)}
 .assessment-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}.assessment-summary>div{padding:15px;border-radius:12px;background:linear-gradient(135deg,#eff6ff,#fdf2f8);display:flex;flex-direction:column}.assessment-summary b{font-size:24px;color:#1d4ed8}.assessment-summary span{font-size:12px;color:#475569}
 @media(max-width:700px){.assessment-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* JengaEdu vivid adaptive themes: rotates gently without changing school data or print records. */
+body,.card,.sidebar,.main,button,.nav button,.field input,.field select,.field textarea{transition:background-color .65s ease,border-color .65s ease,color .45s ease,box-shadow .45s ease}
+body[data-jenga-theme="ocean"]{--blue:#0878e8;--cyan:#00c2d7;--purple:#6545e8;--pink:#f0449b;--orange:#ff8a24;--green:#08a878;--bg:#eaf6ff;--card:#ffffff;--ink:#102b4e;--border:#cfe5f8}
+body[data-jenga-theme="sunrise"]{--blue:#f05a28;--cyan:#00a9b7;--purple:#8b3de0;--pink:#ef3f83;--orange:#ff9f1c;--green:#16a36a;--bg:#fff3e9;--card:#fffdfb;--ink:#46243a;--border:#f5d8c7}
+body[data-jenga-theme="berry"]{--blue:#6938ef;--cyan:#0ea5e9;--purple:#a21caf;--pink:#ec4899;--orange:#f97316;--green:#059669;--bg:#f8edff;--card:#fff;--ink:#32134d;--border:#e8d4f7}
+body[data-jenga-theme="lime"]{--blue:#087f5b;--cyan:#00a6a6;--purple:#6254d9;--pink:#d9468f;--orange:#e98b16;--green:#16a34a;--bg:#effbea;--card:#fff;--ink:#173d31;--border:#d5edcf}
+body[data-jenga-theme="cobalt"]{--blue:#1746d1;--cyan:#00a8c8;--purple:#5b32c4;--pink:#df3e8d;--orange:#f28b20;--green:#0a9b78;--bg:#eef1ff;--card:#fff;--ink:#18234d;--border:#d8defa}
+body[data-jenga-theme] .sidebar{background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 76%,#10152f),color-mix(in srgb,var(--purple) 72%,#16102f),color-mix(in srgb,var(--pink) 55%,#17132f))}
+body[data-jenga-theme] button:not(.light):not(.secondary){background:linear-gradient(120deg,var(--blue),var(--purple) 58%,var(--pink))}
+body[data-jenga-theme] .card{border-color:color-mix(in srgb,var(--border) 75%,var(--cyan));box-shadow:0 12px 30px color-mix(in srgb,var(--blue) 10%,transparent)}
+body[data-jenga-theme] .sectiontag{color:color-mix(in srgb,var(--cyan) 55%,white)}
+.theme-cycle-control{position:fixed;right:14px;bottom:14px;z-index:60;border-radius:999px;padding:10px 15px;background:linear-gradient(120deg,#ff8a24,#ec4899,#6545e8);color:#fff;border:2px solid #fff;box-shadow:0 8px 28px #17255440;font-size:12px;font-weight:900}
+.creator-managed-note{border:2px solid #f59e0b;background:linear-gradient(120deg,#fff7ed,#fff,#eff6ff)}
+.grading-editor input{width:100%;min-width:76px;padding:8px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--ink)}
+.marks-progress{padding:14px;margin:12px 0 16px;border-radius:15px;background:linear-gradient(110deg,#e0f2fe,#f3e8ff,#fce7f3);border:1px solid #c4b5fd}
+.marks-progress-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:9px;color:#25205b}
+.marks-progress-head strong{font-size:18px;color:#6d28d9}
+.marks-progress-track{height:13px;border-radius:99px;background:#fff;overflow:hidden;box-shadow:inset 0 1px 3px #1e293b20}
+.marks-progress-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#06b6d4,#2563eb,#9333ea,#ec4899);transition:width .25s ease}
+.marks-progress .small{margin:8px 0 0;color:#51446e}
+@media(max-width:700px){.theme-cycle-control{right:9px;bottom:9px;padding:9px 12px}.grading-editor{min-width:560px}.marks-progress-head strong{font-size:16px}}
