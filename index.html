@@ -450,6 +450,29 @@
     .feature h3 { font-size: 16.5px; font-weight: 800; margin-bottom: 8px; }
     .feature p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.65; }
 
+    /* Parent results highlight */
+    .parent-section { background: linear-gradient(180deg,#f4f7fd,#eef4ff); }
+    .parent-grid { display:grid; grid-template-columns:1fr .9fr; gap:48px; align-items:center; }
+    .parent-copy h2 { font-size:clamp(30px,4vw,44px); line-height:1.12; letter-spacing:-.03em; margin:8px 0 14px; }
+    .parent-copy>p { color:var(--muted); max-width:590px; }
+    .parent-points { list-style:none; padding:0; margin:20px 0 25px; display:grid; gap:11px; color:#34415e; font-size:14px; }
+    .parent-points li:before { content:"✓"; display:inline-grid; place-items:center; width:21px; height:21px; margin-right:9px; border-radius:50%; background:#dcfce7; color:#047857; font-weight:900; }
+    .parent-note { font-size:11.5px!important; margin-top:14px; }
+    .parent-preview { background:linear-gradient(145deg,#172554,#2545a0 65%,#087f78); padding:22px; border-radius:25px; box-shadow:0 24px 55px #172b5630; color:white; }
+    .parent-preview-top { display:flex; align-items:center; gap:10px; margin-bottom:18px; }
+    .parent-preview-top b,.parent-preview-top small { display:block; }
+    .parent-preview-top small { color:#dbeafe; font-size:11px; }
+    .secure-pill { margin-left:auto; border:1px solid #ffffff45; background:#ffffff18; border-radius:30px; padding:7px 10px; font-size:10px; white-space:nowrap; }
+    .parent-preview-card { background:white; color:var(--ink); border-radius:17px; padding:21px; }
+    .parent-preview-card>small { color:var(--blue); font-weight:900; letter-spacing:.12em; font-size:10px; }
+    .parent-preview-card h3 { margin:7px 0 16px; font-size:19px; }
+    .preview-line { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:12px; }
+    .preview-line span { color:var(--muted); }
+    .preview-result { margin-top:14px; padding:13px; border-radius:11px; background:#eff6ff; display:flex; justify-content:space-between; color:#1e40af; font-size:12px; }
+    .preview-result strong { background:#dbeafe; padding:3px 9px; border-radius:6px; }
+    .preview-download { margin-top:13px; padding:12px; text-align:center; border-radius:10px; color:white; font-weight:800; font-size:12px; background:linear-gradient(100deg,var(--blue),var(--purple),var(--pink)); }
+    .preview-caption { color:#dbeafe; font-size:10px; text-align:center; margin:12px 0 0; }
+
     /* Steps Band */
     .band {
       background: linear-gradient(130deg, #101a49, #22286e 56%, #452c7d);
@@ -572,6 +595,7 @@
 
     @media (max-width: 980px) {
       .hero-grid { grid-template-columns: 1fr; gap: 36px; }
+      .parent-grid { grid-template-columns:1fr; gap:28px; }
       .proof-row { grid-template-columns: repeat(2, 1fr); }
       .steps { grid-template-columns: 1fr; }
       .navlinks > a:not(.btn) { display: none; }
@@ -595,6 +619,10 @@
       .navlinks.open { display: flex; }
       .navlinks > a:not(.btn) { display: block; padding: 8px 4px; }
       .nav-cta { flex-direction: column; margin-top: 6px; }
+      .nav-cta .btn { width:100%; }
+      .parent-preview { padding:16px; }
+      .parent-preview-top { flex-wrap:wrap; }
+      .secure-pill { margin-left:0; }
       .price-card { grid-template-columns: 1fr; text-align: center; padding: 24px; }
       .price-points { justify-content: center; }
       .float-one { right: 0; }
@@ -614,11 +642,12 @@
         <a href="public-library/">Learning Library</a>
         <a href="community/">Community</a>
         <a href="./portal.html">Parent Results</a>
+        <a href="#how">How it works</a>
         <a href="#pricing">Pricing</a>
         <a href="referrals.html">Refer &amp; Earn</a>
         <div class="nav-cta">
-          <a class="btn btn-outline" href="workspace.html">Log in</a>
-          <a class="btn btn-primary" href="register.html">Create account <span>↗</span></a>
+          <a class="btn btn-outline" href="workspace.html">School login</a>
+          <a class="btn btn-primary" href="register.html">Create school account <span>↗</span></a>
         </div>
       </nav>
     </div>
@@ -634,6 +663,7 @@
           <div class="hero-actions">
             <a class="btn btn-primary" href="register.html">Create your school account <span>→</span></a>
             <a class="btn btn-outline" href="workspace.html">Log in to your school <span>↗</span></a>
+            <a class="btn btn-outline" href="portal.html">🎓 Parent: View results</a>
           </div>
           <div class="trustline">
             <span class="check">✓</span>
@@ -724,6 +754,31 @@
           <article class="feature"><div class="ico">📚</div><h3>Library &amp; inventory</h3><p>Register textbooks, issue and return books, and track stationery stock and low-stock alerts.</p></article>
           <article class="feature"><div class="ico">📣</div><h3>Parent &amp; staff messaging</h3><p>Send bulk announcements, parent updates and portal access cleanly.</p></article>
           <article class="feature"><div class="ico">🌍</div><h3>School community</h3><p>Stay connected with school events calendars, opportunities and shared learning resources.</p></article>
+          <article class="feature"><div class="ico">🤖</div><h3>TPAD &amp; teacher assistant</h3><p>Organise teaching evidence, professional records and appraisal preparation in one connected workflow.</p></article>
+          <article class="feature"><div class="ico">✨</div><h3>AI teaching resources</h3><p>Support lesson preparation, learning activities and assessment-paper creation with text-based AI tools.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="parent-section" id="parents">
+      <div class="container parent-grid">
+        <div class="parent-copy">
+          <span class="kicker">FOR PARENTS &amp; GUARDIANS</span>
+          <h2>School results, <span class="gradient-text">within reach.</span></h2>
+          <p>Parents can open the JengaEdu results portal, choose their child's school, verify the learner's details and view examination reports published by the school.</p>
+          <ul class="parent-points">
+            <li>Search for a participating school by name.</li>
+            <li>Find a learner using their admission number and registered details.</li>
+            <li>View available published assessments and subject results.</li>
+            <li>Print or save the report as a PDF on a phone.</li>
+          </ul>
+          <a class="btn btn-primary" href="portal.html">Open Parent Results Portal →</a>
+          <p class="parent-note">For learner privacy, results are only shown after the portal verifies the required details. Schools control which assessments are published.</p>
+        </div>
+        <div class="parent-preview" aria-label="Parent results portal preview">
+          <div class="parent-preview-top"><span class="mini-mark">J</span><div><b>JengaEdu</b><small>Parent Results Portal</small></div><span class="secure-pill">🔒 Secure access</span></div>
+          <div class="parent-preview-card"><small>LEARNER REPORT</small><h3>Term assessment results</h3><div class="preview-line"><span>School</span><b>Selected school</b></div><div class="preview-line"><span>Learner</span><b>Verified learner</b></div><div class="preview-line"><span>Assessment</span><b>Published results</b></div><div class="preview-result"><span>Subject results</span><strong>PDF</strong></div><div class="preview-download">⬇ View &amp; save report</div></div>
+          <p class="preview-caption">Illustrative portal preview · actual results come from each school's published records.</p>
         </div>
       </div>
     </section>
@@ -807,6 +862,7 @@
           <a href="referrals.html">Refer &amp; Earn</a>
           <a href="./portal.html">Parent Results</a>
           <a href="workspace.html">School Login</a>
+          <a href="register.html">Register a school</a>
         </div>
         <div>📞 0718 134 443</div>
       </div>
