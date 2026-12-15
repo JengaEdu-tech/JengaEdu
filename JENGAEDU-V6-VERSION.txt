@@ -1,0 +1,6 @@
+JengaEdu V6.0.0 — Upgrade foundation
+Source package prepared: 2026-12-15
+Preserves existing JengaEdu V5 application and Supabase integration.
+Adds accessible responsive polish, fixes case-sensitive TPAD route, and adds release preflight/regression checks.
+Database deployment: not performed.
+Production verification: not performed.

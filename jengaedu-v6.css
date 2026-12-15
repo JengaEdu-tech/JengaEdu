@@ -1,0 +1,57 @@
+/* JengaEdu V6 — additive accessibility and responsive polish.
+   Intentionally limited to presentation; it does not change app data or workflows. */
+:root {
+  color-scheme: light;
+  --jv6-focus: #1457c5;
+  --jv6-ink: #17243a;
+  --jv6-border: #dbe3ef;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--jv6-focus) !important;
+  outline-offset: 2px !important;
+}
+
+:where(button, input, select, textarea) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Prevent long school names and data values from forcing mobile overflow. */
+:where(.jd-school-meta, .jd-user-meta, .jd-sidebar-profile, .brand) {
+  min-width: 0;
+}
+:where(.jd-school-meta strong, .jd-user-meta strong) {
+  overflow-wrap: anywhere;
+}
+
+/* Keep dense registers usable on narrow devices without shrinking text excessively. */
+@media (max-width: 760px) {
+  :where(.app table, .page table, .table-wrap table) {
+    min-width: 620px;
+  }
+  :where(.app .table-wrap, .page .table-wrap, .app .table-responsive) {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  :where(.app input, .app select, .app textarea) {
+    max-width: 100%;
+  }
+}
+
+/* Respect the device's motion preference while retaining the existing theme. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media print {
+  :where(.no-print, .jenga-mobile-dock, .mobile-appbar, .sidebar-scrim) {
+    display: none !important;
+  }
+}

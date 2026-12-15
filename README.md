@@ -2,6 +2,12 @@
 
 Modern, colourful browser-based school management system for PP1–Grade 9.
 
+## JengaEdu V6 release foundation (15 December 2026)
+
+This package preserves the existing V5 application and adds the V6 accessibility/responsive stylesheet, fixes the case-sensitive TPAD route, and includes a local release validator plus regression tests. Start with [`JENGAEDU-V6-UPGRADE.md`](JENGAEDU-V6-UPGRADE.md) for deployment, safety notes and the acceptance checklist.
+
+Run the local preflight from the project root with `node tools/validate-release.cjs` (Node.js 20+ recommended). Passing this check does not mean the live Supabase project, payment callbacks, Edge Functions or production browser flows have been deployed or verified.
+
 ## Modules
 - Bright modern dashboard with KPIs and optional charts
 - Learners
