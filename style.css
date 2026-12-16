@@ -1823,3 +1823,13 @@ body[data-jenga-theme] .sectiontag{color:color-mix(in srgb,var(--cyan) 55%,white
 /* JengaEdu editorial typography refresh */
 body,.main,.card,.pagehero,.table,.report,.modal,.formgrid,.nav button{font-family:"Times New Roman",Times,serif}
 body{font-size:16px;line-height:1.5}.pagehero h2{font-size:clamp(24px,2.4vw,31px);line-height:1.15}.card h3{font-size:20px;line-height:1.25}.table{font-size:15px}.table th{font-size:14px}input,select,textarea,button{font-family:Arial,sans-serif;font-size:14px}.badge{font-size:12px}
+
+/* Sports & Games: clear mobile-first management workspace */
+#content .pagehero:has(+ .grid) h2{letter-spacing:.1px}
+#content .tablewrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#content .table{min-width:640px}
+#content .toolbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+#content .toolbar button{min-height:40px;border-radius:10px;padding:9px 13px;font-weight:700}
+#content .card{margin-bottom:16px}
+#content .card h3{color:#173b67}
+@media(max-width:700px){#content .toolbar button{flex:1 1 145px;white-space:normal}#content .grid{gap:10px}#content .card{padding:14px}#content .table{min-width:720px}}
