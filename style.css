@@ -1819,3 +1819,7 @@ body[data-jenga-theme] .sectiontag{color:color-mix(in srgb,var(--cyan) 55%,white
 .marks-progress-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#06b6d4,#2563eb,#9333ea,#ec4899);transition:width .25s ease}
 .marks-progress .small{margin:8px 0 0;color:#51446e}
 @media(max-width:700px){.theme-cycle-control{right:9px;bottom:9px;padding:9px 12px}.grading-editor{min-width:560px}.marks-progress-head strong{font-size:16px}}
+
+/* JengaEdu editorial typography refresh */
+body,.main,.card,.pagehero,.table,.report,.modal,.formgrid,.nav button{font-family:"Times New Roman",Times,serif}
+body{font-size:16px;line-height:1.5}.pagehero h2{font-size:clamp(24px,2.4vw,31px);line-height:1.15}.card h3{font-size:20px;line-height:1.25}.table{font-size:15px}.table th{font-size:14px}input,select,textarea,button{font-family:Arial,sans-serif;font-size:14px}.badge{font-size:12px}
