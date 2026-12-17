@@ -1,0 +1,22 @@
+/* JengaEdu Enterprise polish — additive presentation layer.
+   Does not change data, authentication, billing, permissions or print templates. */
+:root{
+  --je-ink:#172746;--je-muted:#65748d;--je-line:#e2e9f3;
+  --je-blue:#285bd5;--je-teal:#0e9f91;--je-violet:#7555d9;
+}
+@media screen{
+  body{font-feature-settings:"ss01" on}
+  .app .card,.app .jd-module-card{transition:box-shadow .18s ease,border-color .18s ease}
+  .app .card:hover,.app .jd-module-card:hover{border-color:#d4e0f2!important;box-shadow:0 12px 30px rgba(27,52,96,.085)!important}
+  .app .top{border-bottom:1px solid rgba(218,228,242,.75);padding-bottom:13px}
+  .app .pagehero{box-shadow:0 9px 26px rgba(30,64,120,.055)!important}
+  .app .tablewrap,.app .table-wrap,.app .table-responsive{max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .app :where(input,select,textarea){min-height:40px}
+  .app button,.app a{touch-action:manipulation}
+  .app .sidebar{scrollbar-width:thin;scrollbar-color:rgba(210,226,255,.45) transparent}
+  .app .sidebar::-webkit-scrollbar{width:6px}
+  .app .sidebar::-webkit-scrollbar-thumb{background:rgba(210,226,255,.35);border-radius:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
