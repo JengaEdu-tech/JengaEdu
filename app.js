@@ -881,19 +881,31 @@ async function SchoolPortal(){
   sections.push(`<div class="card"><h3>🎓 ${phase5Escape(l.name)}</h3><p>Admission: ${phase5Escape(l.adm)} · Class: ${phase5Escape(l.class)}</p>
    <div class="toolbar"><button onclick="requestParentDocument('${phase5Escape(String(l.id))}','leaving_certificate')">Request leaving certificate</button><button class="light" onclick="requestParentDocument('${phase5Escape(String(l.id))}','fee_statement')">Request fee statement</button></div>
    <h3>Published school information</h3>
-   ${list.map(p=>`<article class="card"><span class="badge success">PUBLISHED</span><h3>${phase5Escape(p.title)}</h3><p>${phase5Escape(p.summary||"")}</p>${p.document_html?`<iframe class="parent-published-document" sandbox="" title="Published school document" srcdoc="${phase5Escape(p.document_html)}" style="width:100%;min-height:760px;border:1px solid #dbe3ef;border-radius:10px;background:#fff"></iframe><button class="light" onclick="printParentPublishedDocument(this)">Print / Save PDF</button>`:""}<small>${phase5Escape(p.publication_type)} · ${p.published_at?new Date(p.published_at).toLocaleDateString():""}</small></article>`).join("")||'<p class="small">The school has not published any updates for this learner yet.</p>'}
+   ${list.map(p=>`<article class="card"><span class="badge success">PUBLISHED</span><h3>${phase5Escape(p.title)}</h3><p>${phase5Escape(p.summary||"")}</p>${p.document_html?`<iframe class="parent-published-document" sandbox="" title="Published school document" srcdoc="${phase5Escape(parentPublishedDocumentSrcdoc(p.document_html))}" style="width:100%;min-height:760px;border:1px solid #dbe3ef;border-radius:10px;background:#fff"></iframe><button class="light" onclick="printParentPublishedDocument(this)">Print / Save PDF</button>`:""}<small>${phase5Escape(p.publication_type)} · ${p.published_at?new Date(p.published_at).toLocaleDateString():""}</small></article>`).join("")||'<p class="small">The school has not published any updates for this learner yet.</p>'}
   </div>`);
  }
- c.innerHTML=`<div class="pagehero"><div><h2>🎓 Parent & Learner Portal</h2><p>View school-published fees, reports, certificates, sports progression, activities and notices. Request documents directly from the school.</p></div></div>${sections.join("")}`;
+ c.innerHTML=`<div class="pagehero"><div><h2>🎓 Parent & Learner Portal</h2><p>View fee structures, learner fee statements, reports, certificates, sports progression, activities and notices after the school publishes them. Unpublished documents remain private to the school.</p></div></div>${sections.join("")}`;
 }
 async function requestParentDocument(learnerId,type){
  const message=type==="leaving_certificate"?"Please prepare my child's leaving certificate and publish it in the parent portal.":"Please prepare and publish my child's fee statement.";
  const {data,error}=await cloud.rpc("create_parent_portal_request",{p_school_id:activeSchool.id,p_learner_id:learnerId,p_request_type:type,p_message:message});
  if(error){toast("Request could not be submitted: "+error.message);return;}toast("Request sent to the school. The school will receive it in Parent Portal Publishing.");}
+function parentPublishedDocumentSrcdoc(rawHtml){
+ const styles=Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(x=>`<link rel="stylesheet" href="${esc(x.href)}">`).join("");
+ return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JengaEdu Parent Document</title>${styles}<style>
+ html,body{background:#fff!important;color:#17233f!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ body{position:relative;margin:10mm!important}
+ body::after{content:"e-jengaeduportal";position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-32deg);font:800 42px/1 Arial,sans-serif;letter-spacing:2px;color:#315b91;opacity:.10;white-space:nowrap;pointer-events:none;z-index:99999}
+ @media print{@page{size:A4;margin:12mm}body{margin:0!important}}
+ </style></head><body>${String(rawHtml||"")}</body></html>`;
+}
 function printParentPublishedDocument(button){
  const frame=button?.previousElementSibling;if(!frame)return;
  const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print this document");return;}
- w.document.write(`<!doctype html><html><head><title>JengaEdu Parent Document</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Arial,sans-serif;margin:18mm;color:#17233f}@media print{@page{size:A4;margin:15mm}}</style></head><body>${frame.srcdoc}<script>window.onload=()=>window.print()<\\/script></body></html>`);w.document.close();
+ const html=frame.srcdoc||parentPublishedDocumentSrcdoc("");
+ w.document.open();
+ w.document.write(html.replace("</head>",'<script>window.addEventListener("load",()=>window.print())<\\/script></head>'));
+ w.document.close();
 }
 
 let currentPage="Dashboard";
@@ -963,7 +975,7 @@ async function ParentPortalPublishing(){
  <label>Summary / message</label><textarea id="ppSummary" rows="4" placeholder="Information parents should see"></textarea>
  <label>Learner admission number (optional; leave blank for all linked parents)</label><input id="ppLearner" placeholder="e.g. KPS/001/2026">
  <label>Document HTML snapshot (optional)</label><textarea id="ppHtml" rows="5" placeholder="Paste the exact printable report / certificate / fee structure HTML generated by JengaEdu. It will be shown with its existing signatures and layout."></textarea>
- <div class="toolbar"><button onclick="saveParentPublication()">Save as unpublished</button><button class="light" onclick="publishCurrentFeeStructure()">Load current fee structure</button></div></div>
+ <div class="toolbar"><button onclick="saveParentPublication()">Save as unpublished</button><button class="light" onclick="publishCurrentFeeStructure()">Load current fee structure</button></div><hr><h4>Publish an individual learner fee statement</h4><label>Learner admission number</label><input id="ppStatementLearner" placeholder="Enter learner admission number"><div class="toolbar"><button class="light" onclick="loadParentFeeStatement()">Load learner fee statement</button></div><p class="small">The statement is saved as a draft first. Publish it from the list below to make it visible only to that learner's linked parent account.</p></div>
  <div class="card"><h3>🔔 Parent requests</h3><p class="small">New parent requests appear here. Review, process and publish the requested document before marking it published.</p>
  ${requests?.length?`<div class="tablewrap"><table class="table"><thead><tr><th>Requested</th><th>Learner ID</th><th>Request</th><th>Message</th><th>Status</th><th>Action</th></tr></thead><tbody>${requests.map(r=>`<tr><td>${esc(new Date(r.created_at).toLocaleString())}</td><td>${esc(r.learner_id)}</td><td>${esc(types[r.request_type]||r.request_type)}</td><td>${esc(r.message||"—")}</td><td>${esc(r.status)}</td><td><select id="ppReq_${r.id}"><option value="pending">Pending</option><option value="in_progress">In progress</option><option value="ready_to_publish">Ready to publish</option><option value="published">Published</option><option value="declined">Declined</option></select><button class="light" onclick="updateParentRequest('${r.id}')">Update</button></td></tr>`).join("")}</tbody></table></div>`:'<p>No parent requests yet.</p>'}</div></div>
  <div class="card"><h3>Published and draft items</h3><div class="tablewrap"><table class="table"><thead><tr><th>Title</th><th>Category</th><th>Audience</th><th>Status</th><th>Last updated</th><th>Action</th></tr></thead><tbody>${pubs?.map(p=>`<tr><td>${esc(p.title)}</td><td>${esc(types[p.publication_type]||p.publication_type)}</td><td>${p.learner_id?esc(p.learner_id):"All linked parents"}</td><td>${p.is_published?'<span class="badge success">PUBLISHED</span>':'<span class="badge">UNPUBLISHED</span>'}</td><td>${esc(new Date(p.updated_at).toLocaleString())}</td><td><button class="${p.is_published?'danger':'success'}" onclick="toggleParentPublication('${p.id}',${!p.is_published})">${p.is_published?'Unpublish':'Publish'}</button></td></tr>`).join("")||'<tr><td colspan="6">No items created yet.</td></tr>'}</tbody></table></div></div>`;
@@ -987,6 +999,23 @@ async function updateParentRequest(id){
 }
 function publishCurrentFeeStructure(){
  try{const html=typeof feeStructureHTML==="function"?feeStructureHTML():"";if(!html){toast("Fee structure print layout is unavailable");return;}document.getElementById("ppType").value="fee_structure";document.getElementById("ppTitle").value=`Official Fee Structure — ${db.settings.term} ${db.settings.year}`;document.getElementById("ppSummary").value=`Official school fee structure for ${db.settings.term} ${db.settings.year}.`;document.getElementById("ppHtml").value=html;toast("Loaded the existing official fee structure layout, including its signature section. Save it as unpublished, then publish.");}catch(e){toast("Could not load fee structure: "+e.message);}
+}
+
+function loadParentFeeStatement(){
+ try{
+  const admission=document.getElementById("ppStatementLearner")?.value?.trim();
+  if(!admission){toast("Enter the learner admission number");return;}
+  const learner=(db.learners||[]).find(x=>String(x.adm||"").trim().toLowerCase()===admission.toLowerCase());
+  if(!learner){toast("Admission number was not found in this school");return;}
+  const html=typeof feeStatementHTML==="function"?feeStatementHTML(learner.id):"";
+  if(!html){toast("Could not generate this learner's fee statement");return;}
+  document.getElementById("ppType").value="fee_statement";
+  document.getElementById("ppTitle").value=`Official Fee Statement — ${learner.name} (${learner.adm})`;
+  document.getElementById("ppSummary").value=`Official fee statement for ${learner.name}, admission ${learner.adm}, ${db.settings.term} ${db.settings.year}.`;
+  document.getElementById("ppLearner").value=learner.adm;
+  document.getElementById("ppHtml").value=html;
+  toast("Exact JengaEdu fee statement loaded. Save as unpublished, then publish when ready.");
+ }catch(e){toast("Could not load fee statement: "+(e.message||e));}
 }
 
 function show(page){
@@ -1221,6 +1250,34 @@ async function saveOpportunity(id=""){
  const {error}=await q;if(error){toast("Could not save opportunity: "+error.message);return;}closeModal();toast("Opportunity saved");Opportunities();
 }
 async function deleteOpportunity(id){if(!confirm("Delete this opportunity?"))return;const {error}=await cloud.from("school_opportunities").delete().eq("id",id);if(error){toast(error.message);return;}toast("Opportunity deleted");Opportunities();}
+
+function jengaManualPaymentCard(canPay=true){
+ return `<div class="card billing-pay-card"><h3>📲 JengaEdu subscription payment — M-Pesa</h3>
+ <p><b>KSh 3,500 per school per academic term</b> (three months).</p>
+ <p>Send the subscription payment using M-Pesa to:</p>
+ <div class="card" style="background:var(--surface-2,#f4f7fb);padding:14px">
+ <p><b>Phone number:</b> 0718134443</p><p><b>Recipient:</b> Korir Shadrack Kipkemoi</p>
+ <p class="small">Payment is for using the JengaEdu platform only. It is not a payment of school fees.</p></div>
+ ${canPay?`<h4>Submit payment confirmation</h4><div class="formgrid"><div class="field"><label>M-Pesa transaction code</label><input id="jengaMpesaCode" maxlength="24" placeholder="e.g. QWE123ABC4" autocomplete="off"></div><div class="field"><label>Phone number used to pay</label><input id="jengaPayerPhone" type="tel" inputmode="tel" placeholder="07XXXXXXXX"></div></div><button class="success" onclick="submitJengaManualPayment()">Submit for verification</button>`:`<p>Ask your school administrator or bursar to submit the payment confirmation.</p>`}
+ <p id="jengaManualPaymentMessage" class="small" aria-live="polite"></p>
+ <p class="small">Daraja / automatic STK Push: <b>Pending — not enabled.</b> Payment is verified manually before subscription activation. Never share your M-Pesa PIN.</p></div>`;
+}
+async function submitJengaManualPayment(){
+ const code=(document.getElementById("jengaMpesaCode")?.value||"").trim().toUpperCase();
+ const phone=(document.getElementById("jengaPayerPhone")?.value||"").trim();
+ const out=document.getElementById("jengaManualPaymentMessage");
+ if(!/^[A-Z0-9]{8,15}$/.test(code)){if(out)out.textContent="Enter a valid M-Pesa transaction code (8–15 letters/numbers).";return;}
+ if(!/^(?:\+?254|0)7\d{8}$/.test(phone)){if(out)out.textContent="Enter a valid Kenyan mobile number.";return;}
+ if(!cloud||!cloudUser||!activeSchool?.id){if(out)out.textContent="Sign in to your school account first.";return;}
+ const {error}=await cloud.from("manual_subscription_payments").insert({
+  school_id:activeSchool.id,transaction_code:code,payer_phone:phone,amount:3500,
+  recipient_name:"Korir Shadrack Kipkemoi",recipient_phone:"0718134443",status:"pending",submitted_by:cloudUser.id
+ });
+ if(error){if(out)out.textContent="Could not submit payment: "+error.message;return;}
+ if(out)out.textContent="Payment details submitted. JengaEdu will verify the transaction manually before activating the subscription.";
+ const codeInput=document.getElementById("jengaMpesaCode");if(codeInput)codeInput.value="";
+}
+
 async function Billing(){
  const wasRestricted=subscriptionRestricted;
  const content=document.getElementById("content");
@@ -1228,7 +1285,8 @@ async function Billing(){
  content.innerHTML='<div class="card"><h2>💳 Subscription & Payments</h2><p>Loading your school subscription…</p></div>';
  if(JENGAEDU_FREE_ACCESS_MODE){
   content.innerHTML=`<div class="pagehero"><div><h2>🎉 JengaEdu Free Preview</h2><p>${esc(activeSchool.name)} · Your school can use JengaEdu without subscription charges during the testing period.</p></div><span class="badge bright">FREE ACCESS</span></div>
-  <div class="card"><h3>Subscription payments are temporarily suspended</h3><p>All participating schools may use the system free of charge while JengaEdu is being tested, verified and improved.</p><ul><li>No subscription payment is required at this stage.</li><li>No school will be blocked because of an unpaid or expired subscription.</li><li>Your school records remain subject to the normal account permissions and data-protection controls.</li><li>Schools will be informed before a paid subscription system is introduced.</li></ul><p class="small">The payment feature is being kept in the project for a future launch, but it is not active during this free preview.</p></div>`;
+  <div class="card"><h3>Subscription payments are optional during free preview</h3><p>JengaEdu remains available during the testing period. No school will be blocked for not paying during this preview.</p><ul><li>Subscription price after launch: KSh 3,500 per school per academic term (three months).</li><li>Payment is for using JengaEdu, not for school fees.</li><li>Manual M-Pesa payment confirmation can be submitted below for verification.</li><li>Daraja / STK Push remains pending and is not active.</li></ul></div>
+  ${jengaManualPaymentCard(['school_admin','bursar'].includes(cloudStaffRole))}`;
   return;
  }
  const canPay=['school_admin','bursar'].includes(cloudStaffRole);
@@ -1249,24 +1307,13 @@ async function Billing(){
  const statusLabel={pending_approval:'Awaiting approval',trialing:'Free trial',active:'Active',past_due:'Payment due',suspended:'Suspended',cancelled:'Cancelled'}[sub.status]||sub.status;
  const rows=invoices.map(i=>`<tr><td>${esc(i.invoice_number)}</td><td>${fmt(i.period_start)} – ${fmt(i.period_end)}</td><td>KSh ${Number(i.amount_due).toLocaleString('en-KE')}</td><td>${esc(i.status)}</td><td>${fmt(i.paid_at)}</td></tr>`).join('');
  content.innerHTML=`<div class="pagehero"><div><h2>💳 Subscription & Payments</h2><p>${esc(activeSchool.name)} · One subscription covers the entire school.</p></div><span class="badge bright">${esc(statusLabel)}</span></div>
- <div class="grid"><div class="card"><div class="small">Termly subscription</div><h2>KSh 3,000</h2><p class="small">Per school · per academic term</p></div><div class="card"><div class="small">Subscription status</div><h2>${esc(statusLabel)}</h2><p class="small">${sub.status==='trialing'?`${days} days remaining · Trial ends ${fmt(sub.trial_ends_at)}`:sub.status==='active'?`Paid through ${fmt(sub.current_period_end)}`:sub.status==='past_due'?`Grace period ends ${fmt(sub.grace_ends_at)}`:'See support for assistance'}</p></div></div>
- <div class="card billing-pay-card"><h3>📲 Pay school subscription with M-Pesa</h3><p class="small">Enter the M-Pesa number that should receive the STK Push. The amount is KSh 3,000 per school per academic term. Access is restored automatically after Safaricom confirms the payment and the server verifies the callback. Never share your M-Pesa PIN.</p>
- ${canPay?`<div class="formgrid"><div class="field"><label>M-Pesa phone number</label><input id="billingPhone" type="tel" inputmode="tel" placeholder="0712345678"></div></div><div class="toolbar"><button class="success" id="billingPayBtn" onclick="startJengaSubscriptionPayment()">Pay KSh 3,000 with M-Pesa</button><button class="light" onclick="Billing()">Refresh payment status</button></div>`:`<p>Only the school administrator or bursar can initiate subscription payment. Contact your school administrator.</p>`}
- <p id="billingMessage" class="small" aria-live="polite"></p></div>
+ <div class="grid"><div class="card"><div class="small">Termly subscription</div><h2>KSh 3,500</h2><p class="small">Per school · per academic term (three months)</p></div><div class="card"><div class="small">Subscription status</div><h2>${esc(statusLabel)}</h2><p class="small">${sub.status==='trialing'?`${days} days remaining · Trial ends ${fmt(sub.trial_ends_at)}`:sub.status==='active'?`Paid through ${fmt(sub.current_period_end)}`:sub.status==='past_due'?`Grace period ends ${fmt(sub.grace_ends_at)}`:'See support for assistance'}</p></div></div>
+ ${jengaManualPaymentCard(canPay)}
  <div class="card"><h3>Invoices and payment history</h3><div class="tablewrap"><table class="table"><thead><tr><th>Invoice</th><th>Billing period</th><th>Amount</th><th>Status</th><th>Paid on</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No invoices have been generated yet.</td></tr>'}</tbody></table></div></div>
- <div class="card"><h3>Subscription terms</h3><ul><li>A 60-day introductory trial begins after school approval.</li><li>KSh 3,000 per school per academic term (Term 1, Term 2 or Term 3), regardless of the number of teachers or learners. Each confirmed payment covers three months.</li><li>Payments are initiated by the school administrator or bursar using M-Pesa STK Push.</li><li>After the trial and 7-day grace period, the school workspace is paused until a verified payment is received. School records are retained.</li><li>Once the payment callback is verified, the subscription becomes active and access is restored automatically.</li></ul></div>`;
+ <div class="card"><h3>Subscription terms</h3><ul><li>A 60-day introductory trial begins after school approval.</li><li>KSh 3,500 per school per academic term (Term 1, Term 2 or Term 3), regardless of the number of teachers or learners. Each confirmed payment covers three months.</li><li>Payments are made manually to 0718134443 (Korir Shadrack Kipkemoi). The school administrator or bursar submits the M-Pesa transaction code for verification.</li><li>After the trial and 7-day grace period, the school workspace is paused until a verified payment is received. School records are retained.</li><li>The subscription is activated only after JengaEdu manually verifies the M-Pesa transaction. Daraja / STK Push integration is pending.</li></ul></div>`;
 }
 async function startJengaSubscriptionPayment(){
- const phone=document.getElementById('billingPhone')?.value?.trim();const btn=document.getElementById('billingPayBtn');const out=document.getElementById('billingMessage');
- if(!phone){if(out)out.textContent='Enter the M-Pesa phone number first.';return;}
- if(btn){btn.disabled=true;btn.textContent='Sending STK Push…';}
- try{
-   const {data,error}=await cloud.functions.invoke('create-mpesa-stk',{body:{school_id:activeSchool.id,phone}});
-   if(error)throw error;if(data?.error)throw new Error(data.error);
-   if(out)out.textContent=data?.already_paid?'This invoice is already paid. Checking your school access…':(data?.message||'STK Push sent. Check your phone and enter your M-Pesa PIN.');
-   pollSubscriptionActivation(0);
- }catch(err){if(out)out.textContent='Payment could not be started: '+(err?.message||String(err));}
- finally{if(btn){btn.disabled=false;btn.textContent='Pay KSh 3,000 with M-Pesa';}}
+ toast("Daraja / automatic STK Push is pending. Use the manual M-Pesa subscription instructions instead.");
 }
 
 function pollSubscriptionActivation(attempt){
