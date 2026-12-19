@@ -1,0 +1,75 @@
+/* JengaEdu focused visual refresh: public website, sign-in and live workspace dashboard.
+   Presentation-only: no authentication, routing, data, or Supabase behaviour is changed. */
+:root{--jd-ink:#172554;--jd-muted:#64748b;--jd-line:#e5eaf4;--jd-blue:#2857d9;--jd-teal:#0f9f91;--jd-violet:#6846d9;--jd-shadow:0 18px 48px rgba(24,43,91,.10)}
+body{font-family:"DM Sans",system-ui,-apple-system,sans-serif!important;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.brand,.navlinks,.pagehero{font-family:"Manrope","DM Sans",system-ui,sans-serif}
+/* Public website */
+body:has(>header .nav) header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border-bottom:1px solid rgba(226,232,240,.85);box-shadow:0 5px 24px rgba(25,42,90,.045)}
+body:has(>header .nav) header .nav{min-height:76px}
+body:has(>header .nav) .brand{font-weight:900;letter-spacing:-.7px}
+body:has(>header .nav) .brandmark{box-shadow:0 8px 20px rgba(47,94,234,.22)}
+body:has(>header .nav) .navlinks{gap:clamp(10px,1.35vw,22px);font-weight:700}
+body:has(>header .nav) .navlinks>a:not(.btn){color:#43516d;transition:color .2s ease}
+body:has(>header .nav) .navlinks>a:not(.btn):hover{color:#2857d9}
+body:has(>header .nav) .hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 8% 15%,rgba(14,165,233,.10),transparent 34%),radial-gradient(ellipse at 88% 30%,rgba(124,58,237,.11),transparent 33%),linear-gradient(180deg,#f8faff 0%,#fff 92%)}
+body:has(>header .nav) .hero-grid{padding-top:clamp(54px,7vw,94px);padding-bottom:clamp(58px,7vw,96px)}
+body:has(>header .nav) .hero h1{font-size:clamp(39px,5.3vw,66px);line-height:1.07;letter-spacing:-2.7px;max-width:700px}
+body:has(>header .nav) .hero-copy{font-size:clamp(16px,1.5vw,18px);line-height:1.8;color:#52617c;max-width:650px}
+body:has(>header .nav) .hero-actions{gap:12px;flex-wrap:wrap}
+body:has(>header .nav) .hero-actions .btn{min-height:49px;padding:13px 19px;border-radius:13px;font-weight:800;box-shadow:0 8px 20px rgba(37,83,205,.12);transition:transform .2s ease,box-shadow .2s ease}
+body:has(>header .nav) .hero-actions .btn:hover{transform:translateY(-2px);box-shadow:0 13px 26px rgba(37,83,205,.18)}
+body:has(>header .nav) .dashboard{border:1px solid #dfe6f4;border-radius:22px;box-shadow:0 28px 75px rgba(29,47,100,.17);transform:perspective(1200px) rotateY(-2deg)}
+body:has(>header .nav) .dash-head{border-bottom:1px solid #e9edf5}
+body:has(>header .nav) .dash-body{background:#f8faff}
+body:has(>header .nav) .float-card{border:1px solid #e7ebf5;box-shadow:0 14px 35px rgba(25,42,90,.14);border-radius:15px}
+body:has(>header .nav) main>section:not(.hero){padding-top:clamp(48px,6vw,78px);padding-bottom:clamp(48px,6vw,78px)}
+body:has(>header .nav) .card,body:has(>header .nav) .feature-card{border:1px solid #e7ebf4;border-radius:18px;box-shadow:0 10px 30px rgba(24,43,91,.055)}
+/* Login page */
+#login.login{min-height:100dvh;padding:clamp(16px,3vw,42px);background:radial-gradient(ellipse at 8% 8%,rgba(14,165,233,.18),transparent 34%),radial-gradient(ellipse at 95% 90%,rgba(124,58,237,.16),transparent 35%),#f3f6fc}
+#login .login-shell{width:min(1120px,100%);min-height:650px;grid-template-columns:minmax(0,1.08fr) minmax(390px,.92fr);border:1px solid rgba(220,228,242,.9);border-radius:28px;box-shadow:0 30px 90px rgba(20,37,83,.17)}
+#login .login-story{padding:clamp(32px,5vw,58px);background:radial-gradient(circle at 80% 18%,rgba(39,197,190,.22),transparent 27%),radial-gradient(circle at 10% 90%,rgba(120,92,230,.24),transparent 32%),linear-gradient(145deg,#101b49 0%,#1d347c 56%,#4b3184 100%)}
+#login .login-brandmark{background:linear-gradient(135deg,#25b8c4,#4168ef 60%,#8b5cf6);border:1px solid #ffffff35}
+#login .login-story-copy h2{font-size:clamp(36px,4vw,53px);letter-spacing:-2px}
+#login .login-benefits{gap:13px}
+#login .login-benefits span{display:flex;align-items:center;gap:9px}
+#login .login-panel{padding:clamp(28px,4.2vw,54px);background:linear-gradient(180deg,#fff,#fcfdff)}
+#login .login-panel-head .logo{background:linear-gradient(135deg,#22b8bd,#315eea 58%,#8054df);box-shadow:0 12px 28px rgba(49,94,234,.24)}
+#login .login-panel-head h1{font-size:30px;letter-spacing:-1.2px}
+#login .login-panel .field label{font-size:12px;font-weight:800;color:#344361}
+#login .login-panel .field input{height:50px;padding:0 15px;border-radius:12px;background:#f9fbff;border:1px solid #dce4f1;font-size:14px;transition:border .18s ease,box-shadow .18s ease}
+#login .login-panel .field input:focus{border-color:#4269e9;box-shadow:0 0 0 4px rgba(66,105,233,.12);outline:0}
+#login .login-submit{height:51px;border:0;border-radius:12px!important;background:linear-gradient(105deg,#2458dc,#6049d7 65%,#168f9b)!important;color:#fff;font-size:14px;font-weight:900;box-shadow:0 10px 22px rgba(54,83,202,.2);transition:transform .2s ease,box-shadow .2s ease}
+#login .login-submit:hover{transform:translateY(-1px);box-shadow:0 14px 28px rgba(54,83,202,.27)}
+#login .login-alt{border-radius:11px!important;font-weight:800}
+#login .login-register{margin-top:21px}
+#login .jenga-whatsapp-login{display:block;text-align:center;margin:12px 0;padding:11px;border-radius:11px;background:#effbf5;color:#087b50;font-size:12px;font-weight:800;text-decoration:none}
+#login .login-error{border:1px solid #fecaca}
+/* Dashboard and app shell */
+#app.app{background:linear-gradient(135deg,#f5f8ff 0%,#f7f8fc 55%,#f4f7ff 100%)}
+#app .sidebar{width:264px;background:linear-gradient(180deg,#101b46 0%,#172b68 56%,#30266f 100%);border-right:1px solid rgba(255,255,255,.08);box-shadow:8px 0 32px rgba(18,31,72,.09)}
+#app .main{margin-left:264px;width:calc(100% - 264px);padding:25px clamp(18px,2.5vw,38px) 44px}
+#app .jenga-platform-banner{border:0;border-radius:20px;padding:19px 23px;background:radial-gradient(circle at 86% 12%,rgba(255,255,255,.22),transparent 23%),linear-gradient(110deg,#1b4cbb 0%,#4b42c8 58%,#147f91 100%);box-shadow:0 14px 32px rgba(46,67,165,.17);color:#fff}
+#app .jenga-platform-banner h1,#app .jenga-platform-banner p{color:#fff}
+#app .jenga-mark{border-radius:13px;box-shadow:0 8px 20px rgba(0,0,0,.15)}
+#app .jenga-school-chip{border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.13);border-radius:13px;padding:10px 14px;backdrop-filter:blur(8px)}
+#app .jenga-school-chip small{color:#dce7ff}
+#app .jenga-welcome-grid{gap:14px;margin:14px 0 18px}
+#app .jenga-welcome-card,#app .jenga-quick-card{border:1px solid #e2e9f5;border-radius:17px;background:#fff;box-shadow:0 8px 24px rgba(28,48,96,.055);padding:19px 21px}
+#app .jenga-welcome-card{background:linear-gradient(115deg,#fff 0%,#f2f7ff 100%);border-left:4px solid #2e65df}
+#app .jenga-welcome-card h2{font-size:19px;letter-spacing:-.5px;color:#1a2d58}
+#app .jenga-welcome-card p{color:#62708a;line-height:1.65}
+#app .jenga-quick-card h3{font-size:14px;color:#24345d}
+#app .jenga-module-pill{border:1px solid #e3e9f5;background:#f7f9fe;color:#425477;border-radius:999px;padding:7px 10px;font-weight:700}
+#app .top{padding:13px 2px 17px;border-bottom:1px solid #e6ebf4;margin-bottom:19px}
+#app .top h1{font-size:clamp(23px,2.1vw,30px);letter-spacing:-.9px;color:#172554}
+#app .top .workspace-tagline{color:#75819a!important;font-size:11px;font-weight:600!important}
+#app .top .toolbar button{border-radius:10px;min-height:40px;font-weight:800}
+#app #content .pagehero{border:1px solid #e1e8f4;border-left:4px solid #2b61df;background:linear-gradient(110deg,#fff,#f5f8ff);border-radius:16px;box-shadow:0 8px 22px rgba(30,54,108,.045)}
+#app #content .card{border:1px solid #e5eaf3;border-radius:16px;box-shadow:0 8px 24px rgba(25,43,87,.055);background:#fff}
+#app #content .card h3{color:#20345f}
+#app #content button{border-radius:10px;font-weight:750;transition:transform .16s ease,box-shadow .16s ease}
+#app #content button:hover{transform:translateY(-1px);box-shadow:0 7px 16px rgba(37,69,145,.13)}
+#app .app-footer{border-top:1px solid #e4eaf4;color:#77839a;padding-top:18px;margin-top:32px}
+@media(max-width:1050px){#app .sidebar{width:230px}#app .main{margin-left:230px;width:calc(100% - 230px)}}
+@media(max-width:700px){#login.login{padding:12px}#login .login-shell{width:min(100%,490px);border-radius:20px}#login .login-story{padding:21px 23px 23px;min-height:210px}#login .login-story-copy h2{font-size:29px;letter-spacing:-1px}#login .login-panel{padding:25px 22px 22px}#app .main{margin:0!important;width:100%!important;padding:12px 12px 88px!important}#app .jenga-platform-banner{padding:15px;border-radius:15px}#app .jenga-school-chip{margin-top:10px}#app .jenga-welcome-card,#app .jenga-quick-card{padding:15px}#app .top{padding:12px 2px;gap:10px}#app .top .toolbar{flex-wrap:wrap}#app .top .toolbar button{flex:1 1 auto}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
