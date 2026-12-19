@@ -866,14 +866,34 @@ async function saveQuestionPaperDraft(){
  if(error){toast(error.message);return}toast("Question paper draft saved");QuestionPapers();
 }
 async function SchoolPortal(){
- const c=document.getElementById("content");if(!cloudReady||!cloudUser){c.innerHTML='<div class="card"><h2>Parent / Learner Portal</h2><p>Sign in with the email address that received the portal invitation.</p></div>';return;}
+ const c=document.getElementById("content");if(!cloudReady||!cloudUser){c.innerHTML='<div class="card"><h2>Parent / Learner Portal</h2><p>Sign in with the email address linked by your school.</p></div>';return;}
  const schoolId=activeSchool?.id;if(!schoolId){c.innerHTML='<div class="card"><h2>Portal access</h2><p>Select the school workspace connected to your invitation.</p></div>';return;}
  const token=new URLSearchParams(location.search).get("portal_invite");
  if(token){const {error}=await cloud.rpc("accept_school_portal_invitation",{p_token:token});if(error){c.innerHTML=`<div class="card"><h2>Invitation could not be accepted</h2><p>${phase5Escape(error.message)}</p></div>`;return}history.replaceState({},document.title,location.pathname);toast("Portal invitation accepted");}
  const {data,error}=await cloud.rpc("get_my_portal_learners",{p_school_id:schoolId});
  if(error){c.innerHTML=`<div class="card"><h2>Portal</h2><p>${phase5Escape(error.message)}</p></div>`;return;}
- const cards=(data||[]).map(l=>`<div class="card"><h3>${phase5Escape(l.name)}</h3><p>Admission: ${phase5Escape(l.adm)} · Class: ${phase5Escape(l.class)}</p><p>Parent / guardian: ${phase5Escape(l.parent||"Not recorded")}</p><p>Academic updates and reports are displayed only when the school has published them to the linked learner record.</p></div>`).join("");
- c.innerHTML=`<div class="pagehero"><div><h2>🎓 Parent & Learner Portal</h2><p>Only learner records explicitly linked to your verified account are returned.</p></div></div>${cards||'<div class="card">No learner profile is linked to this account yet. Contact the school administrator.</div>'}`;
+ const learners=data||[];
+ if(!learners.length){c.innerHTML='<div class="card"><h2>Parent & Learner Portal</h2><p>No learner profile is linked to this account yet. Contact the school administrator.</p></div>';return;}
+ const sections=[];
+ for(const l of learners){
+  const {data:pubs,error:pubError}=await cloud.rpc("get_my_parent_portal_publications",{p_school_id:schoolId,p_learner_id:String(l.id)});
+  const list=pubError?[]:(pubs||[]);
+  sections.push(`<div class="card"><h3>🎓 ${phase5Escape(l.name)}</h3><p>Admission: ${phase5Escape(l.adm)} · Class: ${phase5Escape(l.class)}</p>
+   <div class="toolbar"><button onclick="requestParentDocument('${phase5Escape(String(l.id))}','leaving_certificate')">Request leaving certificate</button><button class="light" onclick="requestParentDocument('${phase5Escape(String(l.id))}','fee_statement')">Request fee statement</button></div>
+   <h3>Published school information</h3>
+   ${list.map(p=>`<article class="card"><span class="badge success">PUBLISHED</span><h3>${phase5Escape(p.title)}</h3><p>${phase5Escape(p.summary||"")}</p>${p.document_html?`<iframe class="parent-published-document" sandbox="" title="Published school document" srcdoc="${phase5Escape(p.document_html)}" style="width:100%;min-height:760px;border:1px solid #dbe3ef;border-radius:10px;background:#fff"></iframe><button class="light" onclick="printParentPublishedDocument(this)">Print / Save PDF</button>`:""}<small>${phase5Escape(p.publication_type)} · ${p.published_at?new Date(p.published_at).toLocaleDateString():""}</small></article>`).join("")||'<p class="small">The school has not published any updates for this learner yet.</p>'}
+  </div>`);
+ }
+ c.innerHTML=`<div class="pagehero"><div><h2>🎓 Parent & Learner Portal</h2><p>View school-published fees, reports, certificates, sports progression, activities and notices. Request documents directly from the school.</p></div></div>${sections.join("")}`;
+}
+async function requestParentDocument(learnerId,type){
+ const message=type==="leaving_certificate"?"Please prepare my child's leaving certificate and publish it in the parent portal.":"Please prepare and publish my child's fee statement.";
+ const {data,error}=await cloud.rpc("create_parent_portal_request",{p_school_id:activeSchool.id,p_learner_id:learnerId,p_request_type:type,p_message:message});
+ if(error){toast("Request could not be submitted: "+error.message);return;}toast("Request sent to the school. The school will receive it in Parent Portal Publishing.");}
+function printParentPublishedDocument(button){
+ const frame=button?.previousElementSibling;if(!frame)return;
+ const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print this document");return;}
+ w.document.write(`<!doctype html><html><head><title>JengaEdu Parent Document</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Arial,sans-serif;margin:18mm;color:#17233f}@media print{@page{size:A4;margin:15mm}}</style></head><body>${frame.srcdoc}<script>window.onload=()=>window.print()<\\/script></body></html>`);w.document.close();
 }
 
 let currentPage="Dashboard";
@@ -925,6 +945,48 @@ async function refreshJengaSubscriptionRenewalAlert(){
   btn.textContent=days===0?"🔔 "+label.toUpperCase()+" ENDS TODAY — RENEW":`🔔 ${days} DAY${days===1?"":"S"} LEFT — RENEW SUBSCRIPTION`;
   btn.setAttribute("aria-label",`${label} expires in ${days} days. Open subscription payments.`);
  }catch(e){console.warn("Could not refresh subscription reminder",e);}
+}
+
+
+/* ---------- Parent Portal Publishing & Requests ---------- */
+async function ParentPortalPublishing(){
+ const c=document.getElementById("content"), schoolId=activeSchool?.id;
+ if(!cloudReady||!cloudUser||!schoolId){c.innerHTML='<div class="card"><h2>Parent Portal Publishing</h2><p>Sign in to an active school workspace first.</p></div>';return;}
+ const {data:requests,error:re}=await cloud.from("parent_portal_requests").select("*").eq("school_id",schoolId).order("created_at",{ascending:false});
+ const {data:pubs,error:pe}=await cloud.from("parent_portal_publications").select("*").eq("school_id",schoolId).order("created_at",{ascending:false});
+ if(re||pe){c.innerHTML=`<div class="card"><h2>Parent Portal Publishing</h2><p class="error">${esc((re||pe).message)}</p><p>Apply the parent portal publishing migration in Supabase before using this page.</p></div>`;return;}
+ const types={fees:"Fees / balances",fee_structure:"Fee structure",fee_statement:"Fee statement",leaving_certificate:"Leaving certificate",games_results:"Games & sports results",school_activity:"School activities",exam_report:"Examination report",notice:"School notice",other:"Other"};
+ c.innerHTML=`<div class="pagehero"><div><span class="eyebrow">PARENT COMMUNICATIONS</span><h2>📢 Parent Portal Publishing</h2><p>Publish, unpublish and manage what parents can see. Unpublishing hides an item without deleting its school record.</p></div></div>
+ <div class="grid"><div class="card"><h3>➕ Publish information</h3><p class="small">Use this for fee updates, activities, games progression, notices and document snapshots.</p>
+ <label>Category</label><select id="ppType">${Object.entries(types).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select>
+ <label>Title</label><input id="ppTitle" placeholder="e.g. County athletics team selected">
+ <label>Summary / message</label><textarea id="ppSummary" rows="4" placeholder="Information parents should see"></textarea>
+ <label>Learner admission number (optional; leave blank for all linked parents)</label><input id="ppLearner" placeholder="e.g. KPS/001/2026">
+ <label>Document HTML snapshot (optional)</label><textarea id="ppHtml" rows="5" placeholder="Paste the exact printable report / certificate / fee structure HTML generated by JengaEdu. It will be shown with its existing signatures and layout."></textarea>
+ <div class="toolbar"><button onclick="saveParentPublication()">Save as unpublished</button><button class="light" onclick="publishCurrentFeeStructure()">Load current fee structure</button></div></div>
+ <div class="card"><h3>🔔 Parent requests</h3><p class="small">New parent requests appear here. Review, process and publish the requested document before marking it published.</p>
+ ${requests?.length?`<div class="tablewrap"><table class="table"><thead><tr><th>Requested</th><th>Learner ID</th><th>Request</th><th>Message</th><th>Status</th><th>Action</th></tr></thead><tbody>${requests.map(r=>`<tr><td>${esc(new Date(r.created_at).toLocaleString())}</td><td>${esc(r.learner_id)}</td><td>${esc(types[r.request_type]||r.request_type)}</td><td>${esc(r.message||"—")}</td><td>${esc(r.status)}</td><td><select id="ppReq_${r.id}"><option value="pending">Pending</option><option value="in_progress">In progress</option><option value="ready_to_publish">Ready to publish</option><option value="published">Published</option><option value="declined">Declined</option></select><button class="light" onclick="updateParentRequest('${r.id}')">Update</button></td></tr>`).join("")}</tbody></table></div>`:'<p>No parent requests yet.</p>'}</div></div>
+ <div class="card"><h3>Published and draft items</h3><div class="tablewrap"><table class="table"><thead><tr><th>Title</th><th>Category</th><th>Audience</th><th>Status</th><th>Last updated</th><th>Action</th></tr></thead><tbody>${pubs?.map(p=>`<tr><td>${esc(p.title)}</td><td>${esc(types[p.publication_type]||p.publication_type)}</td><td>${p.learner_id?esc(p.learner_id):"All linked parents"}</td><td>${p.is_published?'<span class="badge success">PUBLISHED</span>':'<span class="badge">UNPUBLISHED</span>'}</td><td>${esc(new Date(p.updated_at).toLocaleString())}</td><td><button class="${p.is_published?'danger':'success'}" onclick="toggleParentPublication('${p.id}',${!p.is_published})">${p.is_published?'Unpublish':'Publish'}</button></td></tr>`).join("")||'<tr><td colspan="6">No items created yet.</td></tr>'}</tbody></table></div></div>`;
+}
+async function saveParentPublication(){
+ const type=document.getElementById("ppType")?.value,title=document.getElementById("ppTitle")?.value.trim(),summary=document.getElementById("ppSummary")?.value.trim(),admission=document.getElementById("ppLearner")?.value.trim(),html=document.getElementById("ppHtml")?.value||"";
+ if(!title||!summary){toast("Enter a title and parent-facing information");return;}
+ let learnerId=null;
+ if(admission){const l=(db.learners||[]).find(x=>String(x.adm||"").toLowerCase()===admission.toLowerCase());if(!l){toast("Admission number was not found in this school");return;}learnerId=String(l.id);}
+ const {error}=await cloud.from("parent_portal_publications").insert({school_id:activeSchool.id,learner_id:learnerId,publication_type:type,title,summary,document_html:html||null,content:{text:summary},is_published:false,created_by:cloudUser.id});
+ if(error){toast("Could not save publication: "+error.message);return;}toast("Saved as unpublished. Publish it when ready.");ParentPortalPublishing();
+}
+async function toggleParentPublication(id,publish){
+ const {error}=await cloud.from("parent_portal_publications").update({is_published:publish,published_at:publish?new Date().toISOString():null,unpublished_at:publish?null:new Date().toISOString(),updated_at:new Date().toISOString(),updated_by:cloudUser.id}).eq("id",id).eq("school_id",activeSchool.id);
+ if(error){toast("Publication update failed: "+error.message);return;}toast(publish?"Published to linked parents":"Unpublished from parent portal");ParentPortalPublishing();
+}
+async function updateParentRequest(id){
+ const status=document.getElementById("ppReq_"+id)?.value;
+ const {error}=await cloud.from("parent_portal_requests").update({status,updated_at:new Date().toISOString(),handled_by:cloudUser.id}).eq("id",id).eq("school_id",activeSchool.id);
+ if(error){toast("Request update failed: "+error.message);return;}toast("Parent request updated");ParentPortalPublishing();
+}
+function publishCurrentFeeStructure(){
+ try{const html=typeof feeStructureHTML==="function"?feeStructureHTML():"";if(!html){toast("Fee structure print layout is unavailable");return;}document.getElementById("ppType").value="fee_structure";document.getElementById("ppTitle").value=`Official Fee Structure — ${db.settings.term} ${db.settings.year}`;document.getElementById("ppSummary").value=`Official school fee structure for ${db.settings.term} ${db.settings.year}.`;document.getElementById("ppHtml").value=html;toast("Loaded the existing official fee structure layout, including its signature section. Save it as unpublished, then publish.");}catch(e){toast("Could not load fee structure: "+e.message);}
 }
 
 function show(page){
@@ -1094,6 +1156,7 @@ const pages={
       LibraryInventory,SportsGames,
       Rankings,Attendance,Reports,Performance,Fees,Capitation,Timetable,EventsCalendar,Opportunities,Subjects,Settings,
       ParentContacts,
+      SchoolPortal,ParentPortalPublishing,
       BulkMessaging,
       Billing
     };
