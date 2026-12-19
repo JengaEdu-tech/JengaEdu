@@ -268,8 +268,21 @@ BEGIN
             'name', v_learner->>'name',
             'adm', v_learner->>'adm',
             'class', v_learner->>'class',
-            'stream', v_learner->>'stream'
+            'stream', v_learner->>'stream',
+            'photoData', v_learner->>'photoData',
+            'assessmentNo', coalesce(v_learner->>'assessmentNo', v_learner->>'assessment'),
+            'teacherReportComment', v_learner->>'teacherReportComment'
         ),
+
+        'school_logo', coalesce(v_state#>>'{settings,logoData}', v_state#>>'{settings,logoUrl}', ''),
+        'signatures', jsonb_build_object(
+            'classTeacher', coalesce(v_state#>>'{settings,signatures,classTeacher}', ''),
+            'headteacher', coalesce(v_state#>>'{settings,signatures,headteacher}', ''),
+            'bursar', coalesce(v_state#>>'{settings,signatures,bursar}', '')
+        ),
+        'headteacher_name', coalesce(v_state#>>'{settings,headteacherName}', 'Headteacher'),
+        'class_teacher_name', coalesce(v_learner->>'classTeacherName', v_state#>>'{settings,classTeacherName}', 'Class Teacher'),
+        'school_designation', coalesce(v_state#>>'{settings,headteacherDesignation}', 'Headteacher'),
 
         'assessments',
         coalesce(v_assessments,'[]'::jsonb)
