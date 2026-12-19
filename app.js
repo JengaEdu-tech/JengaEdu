@@ -1272,50 +1272,67 @@ async function removeSchoolMember(userId){if(userId===cloudUser?.id){toast("You 
 function stat(a,b,c){return `<div class="card stat"><h3>${c} ${a}</h3><div class="num">${b}</div></div>`}
 function dashboard(){
   normalizeDbShape();
-  const currentTerm=String(db.settings.term||""),currentYear=String(db.settings.year||"");
-  const paid=db.payments.filter(p=>String(p.term||"")===currentTerm&&String(p.year||"")===currentYear).reduce((a,b)=>a+Number(b.amount||0),0);
-  const expected=db.learners.filter(l=>l.status!=="Alumni"&&l.status!=="Archived"&&l.status!=="Deleted").reduce((a,l)=>a+feeFor(l.class),0);
+  const paid=db.payments.filter(p=>p.term===db.settings.term&&String(p.year)===String(db.settings.year)).reduce((a,b)=>a+Number(b.amount||0),0);
+  const expected=db.learners.reduce((a,l)=>a+feeFor(l.class),0);
   const schoolName=activeSchool?.name||db.settings.school||"Your School";
-  const activeLearners=db.learners.filter(l=>!['Alumni','Archived','Deleted'].includes(l.status));
-  const primary=activeLearners.filter(l=>!ecde.includes(l.class)&&!junior.includes(l.class)&&!senior.includes(l.class)).length;
+  const primary=db.learners.filter(l=>!ecde.includes(l.class)&&!junior.includes(l.class)&&!senior.includes(l.class)).length;
   const outstanding=Math.max(expected-paid,0);
-  const today=new Date();const localToday=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
-  const todaysAttendance=db.attendance.filter(a=>String(a.date||a.day||'').slice(0,10)===localToday);
-  const present=todaysAttendance.filter(a=>/present|late/i.test(String(a.status||''))).length;
-  const attendanceRate=todaysAttendance.length?Math.round(present/todaysAttendance.length*100):null;
-  const overdueBooks=(db.bookIssues||[]).filter(x=>x.status==='issued'&&x.dueDate&&x.dueDate<localToday).length;
-  const activeSports=(db.sportsEvents||[]).filter(x=>!['completed','cancelled','closed'].includes(String(x.status||'').toLowerCase())).length;
-  const staffCount=(db.teachers||[]).length+(db.schoolWorkers||[]).length;
-  const fmt=n=>Number(n||0).toLocaleString('en-KE');
   document.getElementById("content").innerHTML=`
-  <section class="jd-welcome jd-welcome-enterprise"><div class="jd-welcome-copy"><span class="jd-eyebrow">SCHOOL COMMAND CENTRE</span><h2>Good day, ${esc(schoolName)}.</h2><p>Your school's academic, financial and operational picture in one place.</p><div class="jd-period"><span>▣</span> ${esc(currentTerm||'Term not set')} · ${esc(currentYear||'Year not set')}</div></div><div class="jd-welcome-art" aria-hidden="true"><div class="jd-orbit jd-orbit-one"></div><div class="jd-orbit jd-orbit-two"></div><div class="jd-art-card"><span>J</span><strong>JengaEdu</strong><small>Building better schools</small></div></div></section>
-  <section class="jd-section"><div class="jd-section-head"><div><span class="jd-eyebrow">LIVE SCHOOL SNAPSHOT</span><h2>School at a glance</h2></div><span class="jd-section-note">Figures from saved school records</span></div>
-  <div class="jd-metrics">
-   <article class="jd-metric jd-metric-blue"><span class="jd-metric-icon">♙</span><span class="jd-metric-label">Active learners</span><strong>${fmt(activeLearners.length)}</strong><small>Across all school sections</small></article>
-   <article class="jd-metric jd-metric-teal"><span class="jd-metric-icon">♧</span><span class="jd-metric-label">Teaching staff</span><strong>${fmt(db.teachers.length)}</strong><small>${fmt(staffCount)} total staff records including non-teaching</small></article>
-   <article class="jd-metric jd-metric-purple"><span class="jd-metric-icon">KSh</span><span class="jd-metric-label">Fees recorded</span><strong>KSh ${fmt(paid)}</strong><small>${esc(currentTerm)} · ${esc(currentYear)}</small></article>
-   <article class="jd-metric jd-metric-orange"><span class="jd-metric-icon">↗</span><span class="jd-metric-label">Estimated fee gap</span><strong>KSh ${fmt(outstanding)}</strong><small>Indicative; confirm against learner statements</small></article>
-  </div></section>
-  <section class="jd-section"><div class="jd-section-head"><div><span class="jd-eyebrow">SCHOOL SECTIONS</span><h2>Enrolment distribution</h2></div><span class="jd-section-note">Active learners only</span></div><div class="jd-section-counts">
-   <div><span>🌱</span><label>ECDE</label><strong>${fmt(activeLearners.filter(l=>ecde.includes(l.class)).length)}</strong></div><div><span>📚</span><label>Primary</label><strong>${fmt(primary)}</strong></div><div><span>🎓</span><label>Junior</label><strong>${fmt(activeLearners.filter(l=>junior.includes(l.class)).length)}</strong></div><div><span>🏫</span><label>Senior Secondary</label><strong>${fmt(activeLearners.filter(l=>senior.includes(l.class)).length)}</strong></div>
-  </div></section>
-  <section class="jd-section jd-ops-section"><div class="jd-section-head"><div><span class="jd-eyebrow">OPERATIONAL PULSE</span><h2>Today's school indicators</h2></div><span class="jd-section-note">${esc(localToday)}</span></div><div class="jd-ops-grid">
-   <button type="button" class="jd-ops-card" onclick="show('Attendance')"><span>✓</span><b>${attendanceRate===null?'—':attendanceRate+'%'}</b><small>${todaysAttendance.length?fmt(todaysAttendance.length)+' attendance entries today':'No attendance entered today'}</small></button>
-   <button type="button" class="jd-ops-card" onclick="show('LibraryInventory')"><span>📚</span><b>${fmt(overdueBooks)}</b><small>Overdue library books</small></button>
-   <button type="button" class="jd-ops-card" onclick="show('SportsGames')"><span>🏆</span><b>${fmt(activeSports)}</b><small>Active sports events</small></button>
-   <button type="button" class="jd-ops-card" onclick="show('StaffManagement')"><span>👥</span><b>${fmt(staffCount)}</b><small>Staff records</small></button>
-  </div><p class="jd-data-note">Indicators reflect records currently saved in this school's workspace. A dash means that no attendance entries are available for today.</p></section>
-  <section class="jd-section"><div class="jd-section-head"><div><span class="jd-eyebrow">QUICK WORKFLOWS</span><h2>Get things done</h2></div><span class="jd-section-note">Open a school module</span></div><div class="jd-quick-actions">
-   <button type="button" onclick="show('Learners')"><span>＋</span><b>Register learner</b><small>Admissions and learner records</small></button><button type="button" onclick="show('Marks')"><span>✎</span><b>Enter marks</b><small>Assessments and results</small></button><button type="button" onclick="show('Fees')"><span>▤</span><b>Record payment</b><small>Fees and receipts</small></button><button type="button" onclick="show('Attendance')"><span>✓</span><b>Take attendance</b><small>Daily class register</small></button><button type="button" onclick="show('Timetable')"><span>▦</span><b>Timetables</b><small>Generate and manage schedules</small></button><button type="button" onclick="show('Reports')"><span>▧</span><b>School reports</b><small>Print and export reports</small></button><button type="button" onclick="show('LibraryInventory')"><span>📚</span><b>Library & stores</b><small>Books and stock control</small></button><button type="button" onclick="show('SchoolOperations')"><span>☑</span><b>Operations tracker</b><small>Tasks and follow-ups</small></button>
-  </div></section>
-  <section class="jd-section jd-analytics"><div class="jd-section-head"><div><span class="jd-eyebrow">PERFORMANCE INSIGHTS</span><h2>School performance snapshot</h2></div><span class="jd-section-note">Based on saved school records</span></div><div class="jd-chart-grid"><div class="card jd-chart-card"><h3>Learners by class</h3><p>Distribution of active learners</p><div class="chartbox"><canvas id="classChart"></canvas></div></div><div class="card jd-chart-card"><h3>Fee collection status</h3><p>Recorded collections compared with estimated fee gap</p><div class="chartbox"><canvas id="feeChart"></canvas></div></div></div></section>`;
+  <section class="jd-welcome">
+    <div class="jd-welcome-copy">
+      <span class="jd-eyebrow">SCHOOL OVERVIEW</span>
+      <h2>Good day, ${esc(schoolName)}.</h2>
+      <p>Your school operations, learning progress and finances — together in one workspace.</p>
+      <div class="jd-period"><span>▣</span> ${esc(db.settings.term)} · ${esc(db.settings.year)}</div>
+    </div>
+    <div class="jd-welcome-art" aria-hidden="true"><div class="jd-orbit jd-orbit-one"></div><div class="jd-orbit jd-orbit-two"></div><div class="jd-art-card"><span>J</span><strong>JengaEdu</strong><small>Building better schools</small></div></div>
+  </section>
+
+  <section class="jd-section">
+    <div class="jd-section-head"><div><span class="jd-eyebrow">YOUR SCHOOL</span><h2>School at a glance</h2></div><span class="jd-section-note">Current academic period</span></div>
+    <div class="jd-metrics">
+      <article class="jd-metric jd-metric-blue"><span class="jd-metric-icon">♙</span><span class="jd-metric-label">Total learners</span><strong>${db.learners.length.toLocaleString("en-KE")}</strong><small>Across all school sections</small></article>
+      <article class="jd-metric jd-metric-teal"><span class="jd-metric-icon">♧</span><span class="jd-metric-label">Teachers</span><strong>${db.teachers.length.toLocaleString("en-KE")}</strong><small>Teaching team records</small></article>
+      <article class="jd-metric jd-metric-purple"><span class="jd-metric-icon">KSh</span><span class="jd-metric-label">Fees collected</span><strong>KSh ${paid.toLocaleString("en-KE")}</strong><small>${esc(db.settings.term)} · ${esc(db.settings.year)}</small></article>
+      <article class="jd-metric jd-metric-orange"><span class="jd-metric-icon">↗</span><span class="jd-metric-label">Outstanding fees</span><strong>KSh ${outstanding.toLocaleString("en-KE")}</strong><small>Estimated current balance</small></article>
+    </div>
+  </section>
+
+  <section class="jd-section">
+    <div class="jd-section-head"><div><span class="jd-eyebrow">ENROLMENT</span><h2>Learners by school section</h2></div><span class="jd-section-note">All education levels</span></div>
+    <div class="jd-section-counts">
+      <div><span>🌱</span><label>ECDE</label><strong>${db.learners.filter(l=>ecde.includes(l.class)).length}</strong></div>
+      <div><span>📚</span><label>Primary</label><strong>${primary}</strong></div>
+      <div><span>🎓</span><label>Junior</label><strong>${db.learners.filter(l=>junior.includes(l.class)).length}</strong></div>
+      <div><span>🏫</span><label>Senior Secondary</label><strong>${db.learners.filter(l=>senior.includes(l.class)).length}</strong></div>
+    </div>
+  </section>
+
+  <section class="jd-section">
+    <div class="jd-section-head"><div><span class="jd-eyebrow">TAKE ACTION</span><h2>Quick actions</h2></div><span class="jd-section-note">Common school tasks</span></div>
+    <div class="jd-quick-actions">
+      <button type="button" onclick="show('Learners')"><span>＋</span><b>Register learner</b><small>Add a new learner record</small></button>
+      <button type="button" onclick="show('Marks')"><span>✎</span><b>Enter marks</b><small>Record assessment results</small></button>
+      <button type="button" onclick="show('Fees')"><span>▤</span><b>Record payment</b><small>Update fee transactions</small></button>
+      <button type="button" onclick="show('Attendance')"><span>✓</span><b>Take attendance</b><small>Update today's register</small></button>
+      <button type="button" onclick="show('Timetable')"><span>▦</span><b>Timetables</b><small>View school schedules</small></button>
+      <button type="button" onclick="show('Reports')"><span>▧</span><b>Generate report</b><small>Prepare school reports</small></button>
+    </div>
+  </section>
+
+  <section class="jd-section jd-analytics">
+    <div class="jd-section-head"><div><span class="jd-eyebrow">INSIGHTS</span><h2>School performance snapshot</h2></div><span class="jd-section-note">Based on saved school records</span></div>
+    <div class="jd-chart-grid">
+      <div class="card jd-chart-card"><h3>Learners by class</h3><p>Distribution of registered learners</p><div class="chartbox"><canvas id="classChart"></canvas></div></div>
+      <div class="card jd-chart-card"><h3>Fee collection status</h3><p>Collected compared with estimated outstanding fees</p><div class="chartbox"><canvas id="feeChart"></canvas></div></div>
+    </div>
+  </section>`;
   if(typeof Chart!=="undefined"){
     const classCanvas=document.getElementById("classChart"),feeCanvas=document.getElementById("feeChart");
-    if(classCanvas)new Chart(classCanvas,{type:"bar",data:{labels:classes,datasets:[{label:"Learners",data:classes.map(c=>activeLearners.filter(l=>l.class===c).length),backgroundColor:["#4775e8","#14b8a6","#8b5cf6","#f59e0b"],borderRadius:8,maxBarThickness:34}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:"#edf0f6"}}}}});
-    if(feeCanvas)new Chart(feeCanvas,{type:"doughnut",data:{labels:["Recorded collections","Estimated gap"],datasets:[{data:[paid,outstanding],backgroundColor:["#18a889","#f0a34a"],borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:"72%",plugins:{legend:{position:"bottom",labels:{usePointStyle:true,boxWidth:8,padding:18}}}}});
+    if(classCanvas)new Chart(classCanvas,{type:"bar",data:{labels:classes,datasets:[{label:"Learners",data:classes.map(c=>db.learners.filter(l=>l.class===c).length),backgroundColor:"#4775e8",borderRadius:8,maxBarThickness:34}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:"#edf0f6"}}}}});
+    if(feeCanvas)new Chart(feeCanvas,{type:"doughnut",data:{labels:["Collected","Outstanding"],datasets:[{data:[paid,outstanding],backgroundColor:["#18a889","#f0a34a"],borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:"72%",plugins:{legend:{position:"bottom",labels:{usePointStyle:true,boxWidth:8,padding:18}}}}});
   }
 }
-
 function admissionPrefixForClass(className){return junior.includes(className)?"KJ":senior.includes(className)?"KS":"KP"}
 function nextAdmissionNumber(className){
   const prefix=admissionPrefixForClass(className);
