@@ -5,6 +5,49 @@
 
 begin;
 
+-- FIX: Ensure the manual payment and activation-code tables exist BEFORE compiling
+-- redeem_subscription_activation_code(). This is safe to rerun and preserves existing rows.
+-- Run after the core JengaEdu subscription migrations (202611150001 and 202611200003).
+
+create table if not exists public.manual_subscription_payments (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  invoice_id uuid not null references public.subscription_invoices(id) on delete restrict,
+  mpesa_code text not null,
+  payer_phone text,
+  amount numeric(12,2) not null default 4000 check (amount = 4000),
+  payment_channel text not null default 'Lipa na M-Pesa / Pochi la Biashara',
+  status text not null default 'pending' check (status in ('pending','verified','rejected')),
+  submitted_by uuid not null references auth.users(id),
+  submitted_at timestamptz not null default now(),
+  verified_by uuid references auth.users(id),
+  verified_at timestamptz,
+  rejection_reason text,
+  constraint manual_subscription_payments_mpesa_code_key unique (mpesa_code)
+);
+
+create table if not exists public.subscription_activation_codes (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  invoice_id uuid not null references public.subscription_invoices(id) on delete restrict,
+  payment_id uuid not null unique references public.manual_subscription_payments(id) on delete restrict,
+  code_hash text not null unique,
+  expires_at timestamptz not null default now() + interval '30 days',
+  redeemed_at timestamptz,
+  redeemed_by uuid references auth.users(id),
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists manual_subscription_payments_school_idx
+  on public.manual_subscription_payments(school_id, submitted_at desc);
+create index if not exists manual_subscription_payments_status_idx
+  on public.manual_subscription_payments(status, submitted_at desc);
+
+alter table public.manual_subscription_payments enable row level security;
+alter table public.subscription_activation_codes enable row level security;
+
+
 -- Disable trials in the plan and move all unearned trial/past-due access to payment required.
 update public.subscription_plans
 set monthly_amount=4000, trial_days=0, name='JengaEdu School Termly', is_active=true
