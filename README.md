@@ -131,7 +131,7 @@ See [`COMMERCIAL-PLATFORM-UPGRADE.md`](COMMERCIAL-PLATFORM-UPGRADE.md) before de
 
 ## Commercial subscriptions and M-Pesa billing
 
-JengaEdu's current commercial subscription proposal is KES 4,000 per school per academic term with a 60-day trial beginning after platform-owner approval. Review `Billing/SUBSCRIPTION-AND-ACTIVATION.md` before deployment. Apply `Supabase/migration/202611150001_subscription_billing.sql` only after backing up and reviewing the production schema. Deploy the two Edge Functions under `supabase/functions/` and configure Daraja secrets server-side. Live payments are not enabled until Safaricom production credentials and callback verification are configured and tested.
+JengaEdu requires KES 4,000 per school per academic term (three months), with no free trials or grace-period access. Payment is manual through Lipa na M-Pesa/Pochi la Biashara; the school submits the transaction reference, the platform owner verifies receipt, and Supabase generates a one-time school-specific activation code. Apply `Supabase/migration/202612200001_manual_termly_subscription_owner_portal.sql` followed by `Supabase/migration/202612200002_no_free_trials_paid_only.sql` after reviewing and backing up the production schema. Daraja/STK Push is not used.
 
 
 ## Community calendar and opportunities
