@@ -1,6 +1,6 @@
 # JengaEdu paid-only subscription update
 
-- Price: KSh 7,000 per school per academic term (three months).
+- Price: KSh 4,000 per school per academic term (three months).
 - Payment method: manual Lipa na M-Pesa / Pochi la Biashara only.
 - No free trial, no free test period, and no grace-period access.
 - School submits its M-Pesa transaction code; platform owner verifies the actual receipt.
