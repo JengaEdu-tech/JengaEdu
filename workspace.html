@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="phase2-dashboard.css?v=20261203-remodel">
   <link rel="stylesheet" href="phase3-modules.css?v=20261122-phase3">
   <link rel="stylesheet" href="phase4-controls.css?v=20261122-phase4">
-  <link rel="stylesheet" href="accessibility-theme.css?v=20261204-accessibility" media="screen">
+  <link rel="stylesheet" href="accessibility-theme.css?v=20261222-subscription-reminder" media="screen">
   <link rel="stylesheet" href="jengaedu-sidebar-refresh.css?v=20261214-school-profile">
   <link rel="stylesheet" href="jengaedu-visual-refresh.css?v=20261214-premium-mobile">
   <link rel="stylesheet" href="jengaedu-theme-engine.css?v=20261214-theme-hotfix-2">
@@ -235,6 +235,7 @@
         </div>
       </header>
 
+      <div id="subscriptionAccessNotice" class="subscription-access-notice no-print" hidden aria-live="polite"></div>
       <div id="content"></div>
 
       <footer class="app-footer no-print">
@@ -250,7 +251,7 @@
   </div>
   <div id="toast" class="toast"></div>
 
-  <script src="app.js?v=20261217-sports-library-partners-4"></script>
+  <script src="app.js?v=20261222-nonblocking-subscription"></script>
   <script src="sponsor-ticker.js?v=20261217-partners"></script>
   <script>
     function jengaMobileNavigate(page, button) {

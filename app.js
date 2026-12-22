@@ -20,8 +20,7 @@ const DEFAULT_SUPABASE_CONFIG={
 let SHARED_STATE_ID=null;
 let activeSchool=null;
 let cloud=null, cloudReady=false, cloudUser=null, cloudStaffRole="", cloudSyncBusy=false, cloudSavePending=false;
-// Paid subscription enforcement is enabled; the school billing page remains available for renewals.
-const JENGAEDU_FREE_ACCESS_MODE = false;
+// Subscription payments are tracked separately; non-payment never blocks an authorised school workspace.
 let cloudBaseDb=null, cloudLastUpdatedAt=0, cloudRefreshTimer=null, invitedSessionNeedsPassword=false, subscriptionRestricted=false, subscriptionAccessIssue="";
 let cloudConfigFingerprint="";
 
@@ -111,28 +110,17 @@ async function confirmSchoolWorkspaceSwitch(){
   const id=document.getElementById("workspaceSchoolChoice")?.value;
   const membership=(window.__jengaWorkspaceMemberships||[]).find(m=>String(m.school_id)===String(id));
   if(!membership){toast("Select a valid school workspace");return;}
-  try{closeModal();const ok=await activateSchoolMembership(membership);if(!ok)toast("Workspace selected, but subscription or cloud access needs attention");else toast("Switched to "+membership.schools.name);}catch(e){toast("Workspace switch failed: "+(e.message||e));}
+  try{closeModal();const ok=await activateSchoolMembership(membership);if(!ok)toast("Workspace selected, but school data could not be loaded. Check your connection.");else toast("Switched to "+membership.schools.name);}catch(e){toast("Workspace switch failed: "+(e.message||e));}
 }
 
 function cloudSetup(){toast("Supabase connection is centrally managed by the JengaEdu platform creator.")}
 function saveCloudSetup(){toast("Connection changes are restricted to the JengaEdu platform creator and deployment configuration.")}
 async function checkSubscriptionAccess(schoolId){
- // Billing is deliberately non-enforcing during the free preview. This bypasses
- // subscription status/expiry checks only; school membership and Supabase access
- // controls continue to protect each school's data.
- if(JENGAEDU_FREE_ACCESS_MODE){subscriptionRestricted=false;subscriptionAccessIssue="";return false;}
- if(!cloud||!schoolId){subscriptionRestricted=!!schoolId;subscriptionAccessIssue=schoolId?"Supabase is not connected.":"";return subscriptionRestricted;}
- const {data,error}=await cloud.from("school_subscriptions").select("status,current_period_end").eq("school_id",schoolId).maybeSingle();
- if(error||!data){
-   subscriptionRestricted=true;
-   subscriptionAccessIssue=error?.message||"No subscription record is available for this school. Apply the subscription billing SQL migration.";
-   return true;
- }
+ // Subscription status is informational only. Membership, school status and
+ // Supabase Row Level Security continue to control access to each school's data.
+ subscriptionRestricted=false;
  subscriptionAccessIssue="";
- const now=Date.now();
- const activeOk=data.status==="active"&&data.current_period_end&&new Date(data.current_period_end).getTime()>now;
- subscriptionRestricted=!activeOk;
- return subscriptionRestricted;
+ return false;
 }
 async function cloudLogin(email,password){
   if(!initCloud())return{error:"Supabase connection could not be initialized. Check the Project URL and publishable/anon key."};
@@ -922,24 +910,29 @@ async function refreshJengaSubscriptionRenewalAlert(){
   const {data,error}=await cloud.from("school_subscriptions")
    .select("status,current_period_end")
    .eq("school_id",activeSchool.id).maybeSingle();
-  if(error||!data)return;
-  const now=Date.now(), day=86400000;
-  let expiry=null,label="paid subscription";
-  if(data.status==="active"&&data.current_period_end){expiry=new Date(data.current_period_end).getTime();}
+  if(error)throw error;
+  const unpaid=!data || data.status!=="active" || !data.current_period_end || new Date(data.current_period_end).getTime()<=Date.now();
+  const host=document.getElementById("subscriptionAccessNotice");
+  if(host){
+   if(unpaid){
+    host.innerHTML='<button type="button" class="jenga-unpaid-notice" onclick="show(\'Billing\')" aria-label="Subscription payment reminder. Open subscription details."><span class="jenga-unpaid-heart">♥️</span><span><strong>SUBSCRIPTION PAYMENT PENDING</strong><small>Your school can continue using all JengaEdu features. View payment details.</small></span><span class="jenga-unpaid-action">View details →</span></button>';
+    host.hidden=false;
+   }else{host.innerHTML="";host.hidden=true;}
+  }
+  // Retain the existing near-expiry reminder for paid subscriptions.
   const btnId="jengaSubscriptionRenewAlert";
   let btn=document.getElementById(btnId);
-  if(!expiry||!Number.isFinite(expiry)||expiry-now>14*day||expiry-now< -7*day){
-   if(btn)btn.remove();return;
-  }
-  if(!btn){
-   btn=document.createElement("button");btn.id=btnId;btn.type="button";btn.className="jenga-renew-alert no-print";
-   btn.onclick=()=>show("Billing");
-   document.body.appendChild(btn);
-  }
-  const days=Math.max(0,Math.ceil((expiry-now)/day));
-  btn.textContent=days===0?"🔔 "+label.toUpperCase()+" ENDS TODAY — RENEW":`🔔 ${days} DAY${days===1?"":"S"} LEFT — RENEW SUBSCRIPTION`;
-  btn.setAttribute("aria-label",`${label} expires in ${days} days. Open subscription payments.`);
- }catch(e){console.warn("Could not refresh subscription reminder",e);}
+  const expiry=data?.status==="active"&&data.current_period_end?new Date(data.current_period_end).getTime():null;
+  if(!expiry||!Number.isFinite(expiry)||expiry-Date.now()>14*86400000||expiry-Date.now()<0){if(btn)btn.remove();return;}
+  if(!btn){btn=document.createElement("button");btn.id=btnId;btn.type="button";btn.className="jenga-renew-alert no-print";btn.onclick=()=>show("Billing");document.body.appendChild(btn);}
+  const days=Math.max(0,Math.ceil((expiry-Date.now())/86400000));
+  btn.textContent=days===0?"🔔 SUBSCRIPTION ENDS TODAY — RENEW":`🔔 ${days} DAY${days===1?"":"S"} LEFT — RENEW SUBSCRIPTION`;
+  btn.setAttribute("aria-label",`Subscription expires in ${days} days. Open subscription payments.`);
+ }catch(e){
+  console.warn("Could not refresh subscription reminder",e);
+  const host=document.getElementById("subscriptionAccessNotice");
+  if(host){host.innerHTML='<button type="button" class="jenga-unpaid-notice" onclick="show(\'Billing\')"><span class="jenga-unpaid-heart">♥️</span><span><strong>SUBSCRIPTION STATUS NOT CONFIRMED</strong><small>Your school access remains available. Open subscription details when convenient.</small></span><span class="jenga-unpaid-action">View details →</span></button>';host.hidden=false;}
+ }
 }
 
 
@@ -1217,7 +1210,6 @@ async function saveOpportunity(id=""){
 }
 async function deleteOpportunity(id){if(!confirm("Delete this opportunity?"))return;const {error}=await cloud.from("school_opportunities").delete().eq("id",id);if(error){toast(error.message);return;}toast("Opportunity deleted");Opportunities();}
 async function Billing(){
- const wasRestricted=subscriptionRestricted;
  const content=document.getElementById("content");
  if(!cloud||!cloudUser||!activeSchool?.id){content.innerHTML='<div class="card"><h2>Subscription & Payments</h2><p>Please sign in to your school account to view billing.</p></div>';return;}
  content.innerHTML='<div class="card"><h2>💳 Subscription & Payments</h2><p>Loading your school subscription…</p></div>';
@@ -1229,33 +1221,34 @@ async function Billing(){
  ]);
  if(subRes.error||invoiceRes.error){content.innerHTML=`<div class="card error-card"><h2>Billing is not ready</h2><p>${esc(subRes.error?.message||invoiceRes.error?.message||'Apply the manual termly subscription migration.')}</p></div>`;return;}
  const sub=subRes.data,invoices=invoiceRes.data||[],payments=paymentRes.data||[];
- if(!sub){subscriptionRestricted=true;content.innerHTML=`<div class="card error-card"><h2>School subscription not found</h2><p>${esc(subscriptionAccessIssue||'Contact JengaEdu support so your school subscription can be configured.')}</p></div>`;return;}
- const now=Date.now();subscriptionRestricted=!(sub.status==='active'&&sub.current_period_end&&new Date(sub.current_period_end).getTime()>now);
- if(wasRestricted&&!subscriptionRestricted){cloudReady=await cloudLoad();if(cloudReady){startCloudRefresh();toast('Your subscription is active. School access has been restored.');show('Dashboard');return;}}
+ if(!sub){subscriptionRestricted=false;content.innerHTML=`<div class="card error-card"><h2>School subscription not found</h2><p>${esc(subscriptionAccessIssue||'Contact JengaEdu support so your school subscription can be configured.')}</p></div>`;return;}
+ const now=Date.now();subscriptionRestricted=false;
+ refreshJengaSubscriptionRenewalAlert();
  const fmt=d=>d?new Date(d).toLocaleDateString('en-KE',{year:'numeric',month:'short',day:'numeric'}):'—';
- const statusLabel=sub.status==='active'&&!(sub.current_period_end&&new Date(sub.current_period_end).getTime()>now)?'Payment required · Expired':({pending_approval:'Payment required',trialing:'Payment required',active:'Active · Paid',past_due:'Payment required',suspended:'Suspended',cancelled:'Cancelled'}[sub.status]||sub.status);
+ const paid=sub.status==='active'&&sub.current_period_end&&new Date(sub.current_period_end).getTime()>now;
+ const statusLabel=paid?'Active · Paid':'Unpaid · Access available';
  const rows=invoices.map(i=>`<tr><td>${esc(i.invoice_number)}</td><td>${fmt(i.period_start)} – ${fmt(i.period_end)}</td><td>KSh ${Number(i.amount_due).toLocaleString('en-KE')}</td><td>${esc(i.status)}</td><td>${fmt(i.paid_at)}</td></tr>`).join('');
  const paymentRows=payments.map(p=>`<tr><td>${esc(p.mpesa_code)}</td><td>KSh ${Number(p.amount).toLocaleString('en-KE')}</td><td>${esc(p.status)}</td><td>${fmt(p.submitted_at)}</td><td>${p.rejection_reason?esc(p.rejection_reason):'—'}</td></tr>`).join('');
  content.innerHTML=`<div class="pagehero"><div><h2>💳 Subscription & Payments</h2><p>${esc(activeSchool.name)} · One subscription covers the entire school.</p></div><span class="badge bright">${esc(statusLabel)}</span></div>
- <div class="grid"><div class="card"><div class="small">School subscription</div><h2>KSh 7,000</h2><p class="small">Per school · per academic term (three months)</p></div><div class="card"><div class="small">Subscription status</div><h2>${esc(statusLabel)}</h2><p class="small">${sub.status==='active'&&new Date(sub.current_period_end).getTime()>now?`Paid through ${fmt(sub.current_period_end)}`:'Payment of KSh 7,000 is required before school access is activated.'}</p></div></div>
+ <div class="grid"><div class="card"><div class="small">School subscription</div><h2>KSh 7,000</h2><p class="small">Per school · per academic term (three months)</p></div><div class="card"><div class="small">Subscription status</div><h2>${esc(statusLabel)}</h2><p class="small">${sub.status==='active'&&new Date(sub.current_period_end).getTime()>now?`Paid through ${fmt(sub.current_period_end)}`:'Payment is voluntary for continued platform support. Your school access remains available regardless of payment status.'}</p></div></div>
  <div class="card billing-pay-card"><h3>📲 Pay manually using M-Pesa</h3><p>Send <b>KSh 7,000</b> for the school's three-month subscription using <b>M-Pesa Send Money</b>. Do not use PayBill, Buy Goods or Pochi. Do not pay school fees through this section.</p><div class="grid"><div class="card"><div class="small">M-Pesa Send Money number</div><h2>0718 134 443</h2><p>Recipient name: <b>Korir Shadrack Kipkemoi</b></p><p class="small"><b>How to pay:</b> Open M-Pesa → Send Money → enter 0718134443 → confirm the recipient name → send KSh 7,000.</p></div><div class="card"><div class="small">After paying</div><ol><li>Copy the M-Pesa transaction code from your confirmation message.</li><li>Submit the code below.</li><li>JengaEdu owner verifies the payment against the actual M-Pesa receipt/statement.</li><li>The owner portal generates a school-specific activation code.</li><li>Enter that activation code below to activate your three-month subscription.</li></ol></div></div>
  ${canPay?`<h3>Submit M-Pesa payment</h3><div class="formgrid"><div class="field"><label for="manualMpesaCode">M-Pesa transaction code</label><input id="manualMpesaCode" maxlength="20" autocomplete="off" placeholder="e.g. QWE1234567"></div><div class="field"><label for="manualPayerPhone">Payer phone (optional)</label><input id="manualPayerPhone" type="tel" inputmode="tel" placeholder="0712345678"></div></div><div class="toolbar"><button class="success" onclick="submitJengaManualPayment()">Submit payment for verification</button><button class="light" onclick="Billing()">Refresh</button></div><h3>Enter activation code</h3><div class="formgrid"><div class="field"><label for="schoolActivationCode">Activation code issued by JengaEdu</label><input id="schoolActivationCode" maxlength="40" autocomplete="off" placeholder="JEG-XXXXXXXX-XXXXXXXX"></div></div><div class="toolbar"><button onclick="redeemJengaActivationCode()">Activate school subscription</button></div>`:`<p>Only the school administrator or bursar can submit payment references and activate the subscription. Contact your school administrator.</p>`}
  <p id="billingMessage" class="small" aria-live="polite"></p></div>
  <div class="card"><h3>Submitted M-Pesa references</h3><div class="tablewrap"><table class="table"><thead><tr><th>Transaction code</th><th>Amount</th><th>Verification</th><th>Submitted</th><th>Notes</th></tr></thead><tbody>${paymentRows||'<tr><td colspan="5">No M-Pesa references submitted yet.</td></tr>'}</tbody></table></div></div>
  <div class="card"><h3>Invoices and subscription history</h3><div class="tablewrap"><table class="table"><thead><tr><th>Invoice</th><th>Billing period</th><th>Amount</th><th>Status</th><th>Paid on</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No invoices have been generated yet.</td></tr>'}</tbody></table></div></div>
- <div class="card"><h3>Subscription terms</h3><ul><li>KSh 7,000 per school per academic term (three months), regardless of the number of teachers or learners.</li><li>Payment is manual; submitting an M-Pesa code does not mean payment is confirmed.</li><li>Only the platform owner can verify payment and generate an activation code.</li><li>Activation codes are school-specific, single-use and expire after 30 days.</li><li>School records are retained if a subscription expires or access is suspended.</li></ul></div>`;
+ <div class="card"><h3>Subscription terms</h3><ul><li>KSh 7,000 per school per academic term (three months), regardless of the number of teachers or learners.</li><li>Payment is manual; submitting an M-Pesa code does not mean payment is confirmed.</li><li>Only the platform owner can verify payment and generate an activation code.</li><li>Activation codes are school-specific, single-use and expire after 30 days.</li><li>School access and records remain available even when a subscription expires or is unpaid.</li></ul></div>`;
 }
 async function submitJengaManualPayment(){
  const code=String(document.getElementById('manualMpesaCode')?.value||'').trim().toUpperCase();
  const phone=String(document.getElementById('manualPayerPhone')?.value||'').trim();
  const out=document.getElementById('billingMessage');
  if(!code){if(out)out.textContent='Enter the M-Pesa transaction code.';return;}
- try{const {data,error}=await cloud.rpc('submit_manual_subscription_payment',{p_school_id:activeSchool.id,p_mpesa_code:code,p_payer_phone:phone||null});if(error)throw error;if(out)out.textContent='Payment reference submitted. It is pending owner verification; your school is not activated yet.';await Billing();}catch(e){if(out)out.textContent='Could not submit payment: '+(e.message||String(e));}
+ try{const {data,error}=await cloud.rpc('submit_manual_subscription_payment',{p_school_id:activeSchool.id,p_mpesa_code:code,p_payer_phone:phone||null});if(error)throw error;if(out)out.textContent='Payment reference submitted. It is pending owner verification; your school can continue using JengaEdu while it is reviewed.';await Billing();}catch(e){if(out)out.textContent='Could not submit payment: '+(e.message||String(e));}
 }
 async function redeemJengaActivationCode(){
  const code=String(document.getElementById('schoolActivationCode')?.value||'').trim();const out=document.getElementById('billingMessage');
  if(!code){if(out)out.textContent='Enter the activation code issued by the JengaEdu owner.';return;}
- try{const {data,error}=await cloud.rpc('redeem_subscription_activation_code',{p_school_id:activeSchool.id,p_code:code});if(error)throw error;if(!data?.success)throw new Error('Activation was not confirmed.');subscriptionRestricted=await checkSubscriptionAccess(activeSchool.id);cloudReady=await cloudLoad();if(cloudReady){startCloudRefresh();toast('Subscription activated for three months.');show('Dashboard');}else{if(out)out.textContent='Code accepted, but the workspace needs a refresh. Please sign in again.';}}catch(e){if(out)out.textContent='Activation failed: '+(e.message||String(e));}
+ try{const {data,error}=await cloud.rpc('redeem_subscription_activation_code',{p_school_id:activeSchool.id,p_code:code});if(error)throw error;if(!data?.success)throw new Error('Activation was not confirmed.');subscriptionRestricted=false;cloudReady=await cloudLoad();if(cloudReady){startCloudRefresh();toast('Subscription payment recorded and activated for three months.');refreshJengaSubscriptionRenewalAlert();show('Dashboard');}else{if(out)out.textContent='Code accepted, but the workspace needs a refresh. Please sign in again.';}}catch(e){if(out)out.textContent='Activation failed: '+(e.message||String(e));}
 }
 
 async function isSchoolStaffAdmin(){
