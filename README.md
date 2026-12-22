@@ -131,7 +131,7 @@ See [`COMMERCIAL-PLATFORM-UPGRADE.md`](COMMERCIAL-PLATFORM-UPGRADE.md) before de
 
 ## Commercial subscriptions and M-Pesa billing
 
-JengaEdu requires KES 4,000 per school per academic term (three months), with no free trials or grace-period access. Payment is manual through Lipa na M-Pesa/Pochi la Biashara; the school submits the transaction reference, the platform owner verifies receipt, and Supabase generates a one-time school-specific activation code. Apply `Supabase/migration/202612200001_manual_termly_subscription_owner_portal.sql` followed by `Supabase/migration/202612200002_no_free_trials_paid_only.sql` after reviewing and backing up the production schema. Daraja/STK Push is not used.
+JengaEdu requires KES 7,000 per school per academic term (three months), with no free trials or grace-period access. Payment is manual through Lipa na M-Pesa/Pochi la Biashara; the school submits the transaction reference, the platform owner verifies receipt, and Supabase generates a one-time school-specific activation code. Apply `Supabase/migration/202612200001_manual_termly_subscription_owner_portal.sql` followed by `Supabase/migration/202612200002_no_free_trials_paid_only.sql` after reviewing and backing up the production schema. Daraja/STK Push is not used.
 
 
 ## Community calendar and opportunities
