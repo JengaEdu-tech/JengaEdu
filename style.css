@@ -1833,3 +1833,6 @@ body{font-size:16px;line-height:1.5}.pagehero h2{font-size:clamp(24px,2.4vw,31px
 #content .card{margin-bottom:16px}
 #content .card h3{color:#173b67}
 @media(max-width:700px){#content .toolbar button{flex:1 1 145px;white-space:normal}#content .grid{gap:10px}#content .card{padding:14px}#content .table{min-width:720px}}
+
+/* Sports achievement certificate issuing form */
+.sports-cert-form .eyebrow{color:#a47a2d;font-weight:800;letter-spacing:2px}.sports-cert-form h2{color:#183552;margin:.35rem 0}.sports-cert-form .small{color:#64748b;line-height:1.55}.sports-cert-form .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.sports-cert-form .toolbar button{min-height:42px}

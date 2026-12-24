@@ -1,0 +1,39 @@
+/* JengaEdu V7 — competition-focused presentation layer.
+   Additive only: no application data, authentication or Supabase behaviour is changed. */
+:root {
+  --jv7-navy: #101a49;
+  --jv7-blue: #2857c7;
+  --jv7-gold: #c99b3b;
+  --jv7-ink: #18243b;
+  --jv7-muted: #68758b;
+  --jv7-line: #e2e8f2;
+  --jv7-soft: #f5f8fd;
+  --jv7-shadow: 0 14px 38px rgba(20, 39, 82, .075);
+}
+.jv7-skip-link { position: fixed; z-index: 10000; top: 8px; left: 8px; transform: translateY(-160%); padding: 10px 14px; border-radius: 10px; background: var(--jv7-navy); color: #fff; font-weight: 800; }
+.jv7-skip-link:focus { transform: translateY(0); }
+:where(.main h1, .main h2, .main h3, .jd-welcome h2, .jd-section-head h2) { letter-spacing: -.018em; }
+:where(.main h1, .main h2, .main h3) { text-wrap: pretty; }
+.jd-welcome { border: 1px solid rgba(255,255,255,.22); box-shadow: var(--jv7-shadow); }
+.jd-metric, .jd-chart-card, .jd-quick-actions > button, .jv7-insight-card { border: 1px solid var(--jv7-line); box-shadow: 0 7px 22px rgba(20,39,82,.045); }
+.jd-metric { transition: transform .18s ease, box-shadow .18s ease; }
+.jd-metric:hover { transform: translateY(-2px); box-shadow: var(--jv7-shadow); }
+.jd-quick-actions > button { border-radius: 15px; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.jd-quick-actions > button:hover { transform: translateY(-2px); border-color: #b8c9ee; box-shadow: 0 10px 24px rgba(33,75,160,.09); }
+.jd-section-head h2 { font-family: Georgia, "Times New Roman", serif; }
+.jv7-performance-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.jv7-insight-card { min-width: 0; padding: 18px 20px; border-radius: 16px; background: linear-gradient(145deg, #fff 0%, #f7f9fe 100%); display: flex; flex-direction: column; gap: 7px; }
+.jv7-insight-label { color: var(--jv7-muted); font-size: .76rem; font-weight: 800; letter-spacing: .065em; text-transform: uppercase; }
+.jv7-insight-card strong { color: var(--jv7-navy); font: 800 clamp(1.35rem, 2.4vw, 1.9rem)/1.15 Georgia, "Times New Roman", serif; }
+.jv7-insight-card small { color: var(--jv7-muted); line-height: 1.5; }
+.jv7-progress-track { height: 9px; overflow: hidden; border-radius: 999px; background: #e8edf7; margin-top: 4px; }
+.jv7-progress-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2857c7, #16a68a); transition: width .35s ease; }
+:where(.main .card, .jd-chart-card) { border-radius: 16px; }
+:where(.main .tablewrap, .main .table-wrap) { border-radius: 12px; }
+:where(.main .table th, .main table th) { letter-spacing: .015em; }
+:where(.main button, .main .button) { min-height: 38px; }
+:where(.main input, .main select, .main textarea) { border-radius: 9px; }
+@media (max-width: 900px) { .jv7-performance-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .jv7-performance-strip .jv7-insight-card:first-child { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .jv7-performance-strip { grid-template-columns: 1fr; } .jv7-performance-strip .jv7-insight-card:first-child { grid-column: auto; } .jv7-insight-card { padding: 15px; } }
+@media (prefers-reduced-motion: reduce) { .jd-metric, .jd-quick-actions > button, .jv7-progress-track span { transition: none !important; } }
+@media print { .jv7-skip-link, .jv7-performance-strip { display: none !important; } }

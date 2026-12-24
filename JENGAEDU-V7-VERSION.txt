@@ -1,0 +1,5 @@
+JengaEdu V7.0.0 — Competition-focused upgrade
+Source package prepared: 2026-12-24
+Preserves existing Supabase URL/key configuration, authentication, school records and existing modules.
+Adds an enterprise presentation layer, actionable dashboard indicators, and stricter library issue validation.
+Database migrations, live integrations, deployment and production verification: not performed.
