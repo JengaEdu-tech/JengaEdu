@@ -2,13 +2,13 @@
 
 Modern, colourful browser-based school management system for Kenyan schools.
 
-## JengaEdu V7 release (24 December 2026)
+## JengaEdu V8 release (24 December 2026)
 
-This package preserves the existing application and Supabase integration while adding a competition-focused workspace presentation layer, dashboard decision indicators and safer library issue validation. Start with [`JENGAEDU-V7-UPGRADE.md`](JENGAEDU-V7-UPGRADE.md) for exact changes, limitations, deployment steps and acceptance checks. V7 does not include a production database migration or claim 100,000-school capacity.
+This package includes the V7 application foundation and the V8 Sports & Games certificate issuing module. Sports certificates are stored separately from leaving certificates in the active school workspace and can be previewed, issued, reprinted and saved through the browser print dialog. The audit-correction update adds a working local release preflight and regression checks without replacing the application or resetting school data. See [`JENGAEDU-V8-SPORTS-CERTIFICATES.md`](JENGAEDU-V8-SPORTS-CERTIFICATES.md) and [`JENGAEDU-V8-AUDIT-CORRECTIONS.md`](JENGAEDU-V8-AUDIT-CORRECTIONS.md).
 
-The V6 release foundation and its background notes remain available in [`JENGAEDU-V6-UPGRADE.md`](JENGAEDU-V6-UPGRADE.md).
+The V7 and V6 release notes remain available as historical records.
 
-Run the local preflight from the project root with `node tools/validate-release.cjs` (Node.js 20+ recommended). Passing this check does not mean the live Supabase project, payment callbacks, Edge Functions or production browser flows have been deployed or verified.
+Run the local preflight from the project root with `node tools/validate-release.cjs` (Node.js 20+ recommended). Passing this check does not mean the live Supabase project, payment callbacks, Edge Functions, tenant isolation in production or real-browser PDF printing have been deployed or verified.
 
 ## Modules
 - Bright modern dashboard with KPIs and optional charts
@@ -133,7 +133,7 @@ See [`COMMERCIAL-PLATFORM-UPGRADE.md`](COMMERCIAL-PLATFORM-UPGRADE.md) before de
 
 ## Commercial subscriptions and M-Pesa billing
 
-JengaEdu requires KES 4,000 per school per academic term (three months), with no free trials or grace-period access. Payment is manual through Lipa na M-Pesa/Pochi la Biashara; the school submits the transaction reference, the platform owner verifies receipt, and Supabase generates a one-time school-specific activation code. Apply `Supabase/migration/202612200001_manual_termly_subscription_owner_portal.sql` followed by `Supabase/migration/202612200002_no_free_trials_paid_only.sql` after reviewing and backing up the production schema. Daraja/STK Push is not used.
+JengaEdu suggests a KSh 7,000 voluntary school contribution per academic term (three months), paid by M-Pesa Send Money to 0718134443 (Korir Shadrack Kipkemoi). Non-payment never blocks school access; unpaid schools see a red heart reminder only. The developer can verify submitted payment references in the owner dashboard. No activation code is required. For the final RLS/payment correction, apply `supabase/migrations/202612240001_nonblocking_school_access_and_payment_review.sql` after the existing subscription, KSh 7,000, owner-dashboard and manual-payment migrations. Back up the live database first. Daraja/STK Push is not used.
 
 
 ## Community calendar and opportunities

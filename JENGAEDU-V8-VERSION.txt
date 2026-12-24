@@ -1,0 +1,6 @@
+JengaEdu V8.0.2 — Full audit correction and non-blocking subscription access
+Source package prepared: 24 December 2026
+Preserves existing application modules, Supabase project configuration, school data model and existing school records.
+Adds local release validation, sports certificate regression coverage, non-blocking school access RLS migration, developer payment review without activation codes, updated KSh 7,000 voluntary Send Money contribution wording, and KSh 1,500 referral wording.
+Local verification: all JavaScript/CJS syntax checks pass; 17 automated tests pass.
+Live Supabase migration application, two-school RLS isolation, real M-Pesa receipt review, deployment, two-device persistence and real-browser PDF printing still require external acceptance testing.

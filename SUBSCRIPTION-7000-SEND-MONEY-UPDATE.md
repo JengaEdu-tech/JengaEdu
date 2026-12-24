@@ -1,13 +1,14 @@
-# JengaEdu KSh 7,000 subscription update
+# JengaEdu KSh 7,000 support contribution
 
-- Price: KSh 7,000 per school per academic term (three months).
-- Payment method: M-Pesa **Send Money** to 0718134443.
-- Recipient name: Korir Shadrack Kipkemoi.
-- Do not use PayBill, Buy Goods or Pochi for this subscription.
-- The school submits the M-Pesa transaction code for manual verification.
-- The JengaEdu owner verifies payment and issues a school-specific activation code.
+- Suggested contribution: **KSh 7,000 per school per academic term (three months)**.
+- M-Pesa Send Money: **0718134443**.
+- Recipient: **Korir Shadrack Kipkemoi**.
+- Do not use PayBill, Buy Goods or Pochi for this contribution.
+- Schools may submit an M-Pesa transaction reference for developer review.
+- The developer verifies the receipt and updates the payment ledger in the developer dashboard.
+- **No activation code is required.** Payment status does not control access to school features.
+- Unpaid and expired schools continue using JengaEdu and see the red heart reminder only.
 
-## Supabase deployment
-Run `supabase/migrations/202612220001_termly_price_7000_send_money.sql` in the Supabase SQL Editor after the existing subscription migrations. It updates the plan and unpaid invoice amounts without deleting school or learner records.
+## Supabase
 
-Verify the recipient name and M-Pesa number against the active M-Pesa account before publication.
+Apply `supabase/migrations/202612220001_termly_price_7000_send_money.sql`, the owner dashboard and manual review migrations if not already installed, then apply `supabase/migrations/202612240001_nonblocking_school_access_and_payment_review.sql` last. Back up the live database first. Do not delete or reset school data.
