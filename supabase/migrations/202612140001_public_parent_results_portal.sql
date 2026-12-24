@@ -1,14 +1,14 @@
 
 -- ============================================================
 -- JENGAEDU PARENT RESULTS PORTAL
--- FINAL SCHEMA-ALIGNED MIGRATION
--- Uses actual school_memberships and school_state_shared tables
+-- CORRECTED SCHEMA-ALIGNED MIGRATION
+-- Uses actual school_memberships and schools columns.
 -- Preserves existing school and learner records.
 -- ============================================================
 
 BEGIN;
 
--- 1. Ensure shared state table exists without overwriting data.
+-- 1. SHARED SCHOOL STATE TABLE
 
 CREATE TABLE IF NOT EXISTS public.school_state_shared (
     id text PRIMARY KEY,
@@ -20,8 +20,8 @@ ALTER TABLE public.school_state_shared
 ENABLE ROW LEVEL SECURITY;
 
 
--- 2. Create a membership verification helper.
--- Uses columns confirmed in your database screenshot.
+-- 2. MEMBERSHIP VERIFICATION FUNCTION
+-- Confirmed database column: school_memberships.status
 
 CREATE OR REPLACE FUNCTION public.jengaedu_parent_member_check(
     p_school_id text
@@ -39,19 +39,21 @@ AS $$
           ON s.id = m.school_id
         WHERE m.school_id::text = p_school_id
           AND m.user_id = auth.uid()
-          AND lower(m.membership_status::text) = 'active'
+          AND lower(m.status::text) = 'active'
           AND lower(s.status::text) = 'active'
     );
 $$;
 
-REVOKE ALL ON FUNCTION public.jengaedu_parent_member_check(text)
+REVOKE ALL ON FUNCTION
+    public.jengaedu_parent_member_check(text)
 FROM PUBLIC, anon;
 
-GRANT EXECUTE ON FUNCTION public.jengaedu_parent_member_check(text)
+GRANT EXECUTE ON FUNCTION
+    public.jengaedu_parent_member_check(text)
 TO authenticated;
 
 
--- 3. Remove policies created by previous attempts.
+-- 3. REMOVE OLD AND PREVIOUSLY CREATED POLICIES
 
 DROP POLICY IF EXISTS jenga_state_select
 ON public.school_state_shared;
@@ -80,26 +82,38 @@ ON public.school_state_shared;
 DROP POLICY IF EXISTS school_state_shared_update_auth
 ON public.school_state_shared;
 
+DROP POLICY IF EXISTS jenga_parent_state_select
+ON public.school_state_shared;
 
--- 4. School-state security policies.
+DROP POLICY IF EXISTS jenga_parent_state_insert
+ON public.school_state_shared;
+
+DROP POLICY IF EXISTS jenga_parent_state_update
+ON public.school_state_shared;
+
+
+-- 4. SCHOOL STATE SECURITY POLICIES
 
 CREATE POLICY jenga_parent_state_select
 ON public.school_state_shared
-FOR SELECT TO authenticated
+FOR SELECT
+TO authenticated
 USING (
     public.jengaedu_parent_member_check(id)
 );
 
 CREATE POLICY jenga_parent_state_insert
 ON public.school_state_shared
-FOR INSERT TO authenticated
+FOR INSERT
+TO authenticated
 WITH CHECK (
     public.jengaedu_parent_member_check(id)
 );
 
 CREATE POLICY jenga_parent_state_update
 ON public.school_state_shared
-FOR UPDATE TO authenticated
+FOR UPDATE
+TO authenticated
 USING (
     public.jengaedu_parent_member_check(id)
 )
@@ -112,7 +126,7 @@ ON public.school_state_shared
 TO authenticated;
 
 
--- 5. Public school selection.
+-- 5. PUBLIC SCHOOL SELECTION FUNCTION
 
 CREATE OR REPLACE FUNCTION public.list_public_result_schools()
 RETURNS TABLE (
@@ -136,14 +150,16 @@ AS $$
     ORDER BY lower(s.name);
 $$;
 
-REVOKE ALL ON FUNCTION public.list_public_result_schools()
+REVOKE ALL ON FUNCTION
+    public.list_public_result_schools()
 FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION public.list_public_result_schools()
+GRANT EXECUTE ON FUNCTION
+    public.list_public_result_schools()
 TO anon, authenticated;
 
 
--- 6. Parent learner results lookup.
+-- 6. PARENT LEARNER RESULTS LOOKUP
 
 CREATE OR REPLACE FUNCTION public.get_public_learner_results(
     p_school_id uuid,
@@ -164,12 +180,12 @@ DECLARE
     v_phone text;
 BEGIN
 
-    -- Validate parent details.
+    -- Validate submitted parent details.
 
     IF p_school_id IS NULL
-       OR length(trim(coalesce(p_admission,''))) < 2
-       OR length(trim(coalesce(p_name,''))) < 3
-       OR coalesce(p_phone_last4,'') !~ '^[0-9]{4}$'
+       OR length(trim(coalesce(p_admission, ''))) < 2
+       OR length(trim(coalesce(p_name, ''))) < 3
+       OR coalesce(p_phone_last4, '') !~ '^[0-9]{4}$'
     THEN
         RETURN jsonb_build_object(
             'ok', false,
@@ -178,7 +194,7 @@ BEGIN
     END IF;
 
 
-    -- Verify school.
+    -- Verify that the school exists and is active.
 
     IF NOT EXISTS (
         SELECT 1
@@ -193,7 +209,7 @@ BEGIN
     END IF;
 
 
-    -- Load school workspace.
+    -- Load the selected school's workspace only.
 
     SELECT st.data
     INTO v_state
@@ -210,7 +226,7 @@ BEGIN
     END IF;
 
 
-    -- Find learner.
+    -- Find the learner using admission number and name.
 
     SELECT l.item
     INTO v_learner
@@ -221,12 +237,13 @@ BEGIN
             ELSE '[]'::jsonb
         END
     ) AS l(item)
-    WHERE lower(trim(coalesce(l.item->>'adm','')))
+
+    WHERE lower(trim(coalesce(l.item->>'adm', '')))
           = lower(trim(p_admission))
 
       AND lower(
           regexp_replace(
-              trim(coalesce(l.item->>'name','')),
+              trim(coalesce(l.item->>'name', '')),
               '\s+', ' ', 'g'
           )
       ) = lower(
@@ -236,7 +253,8 @@ BEGIN
           )
       )
 
-      AND coalesce(l.item->>'status','Active') <> 'Archived'
+      AND coalesce(l.item->>'status', 'Active') <> 'Archived'
+
     LIMIT 1;
 
 
@@ -249,15 +267,17 @@ BEGIN
     END IF;
 
 
-    -- Verify last four phone digits.
+    -- Verify the last four digits of the learner phone field.
+    -- Confirm that this field contains the intended parent contact
+    -- before enabling public access.
 
     v_phone := regexp_replace(
-        coalesce(v_learner->>'phone',''),
+        coalesce(v_learner->>'phone', ''),
         '\D', '', 'g'
     );
 
     IF length(v_phone) < 4
-       OR right(v_phone,4) <> p_phone_last4
+       OR right(v_phone, 4) <> p_phone_last4
     THEN
         RETURN jsonb_build_object(
             'ok', false,
@@ -267,7 +287,7 @@ BEGIN
     END IF;
 
 
-    -- Retrieve published assessments.
+    -- Retrieve assessments published to parents.
 
     SELECT coalesce(
         jsonb_agg(
@@ -304,9 +324,9 @@ BEGIN
                     ) m(item)
                     WHERE m.item->>'learner' = v_learner->>'id'
                       AND m.item->>'exam' = ex.item->>'id'
-                      AND coalesce(m.item->>'mark','')
+                      AND coalesce(m.item->>'mark', '')
                           ~ '^-?[0-9]+(\.[0-9]+)?$'
-                ),0),
+                ), 0),
 
                 'average', coalesce((
                     SELECT avg((m.item->>'mark')::numeric)
@@ -319,18 +339,19 @@ BEGIN
                     ) m(item)
                     WHERE m.item->>'learner' = v_learner->>'id'
                       AND m.item->>'exam' = ex.item->>'id'
-                      AND coalesce(m.item->>'mark','')
+                      AND coalesce(m.item->>'mark', '')
                           ~ '^-?[0-9]+(\.[0-9]+)?$'
-                ),0),
+                ), 0),
 
                 'results', coalesce((
                     SELECT jsonb_agg(
                         jsonb_build_object(
+
                             'subject', m.item->>'subject',
 
                             'mark',
                             CASE
-                                WHEN coalesce(m.item->>'mark','')
+                                WHEN coalesce(m.item->>'mark', '')
                                      ~ '^-?[0-9]+(\.[0-9]+)?$'
                                 THEN (m.item->>'mark')::numeric
                                 ELSE NULL
@@ -347,21 +368,27 @@ BEGIN
                                         ELSE '[]'::jsonb
                                     END
                                 ) g(item)
-                                WHERE coalesce(m.item->>'mark','')
+
+                                WHERE coalesce(m.item->>'mark', '')
                                       ~ '^-?[0-9]+(\.[0-9]+)?$'
-                                  AND coalesce(g.item->>'min','')
+
+                                  AND coalesce(g.item->>'min', '')
                                       ~ '^-?[0-9]+(\.[0-9]+)?$'
-                                  AND coalesce(g.item->>'max','')
+
+                                  AND coalesce(g.item->>'max', '')
                                       ~ '^-?[0-9]+(\.[0-9]+)?$'
+
                                   AND (m.item->>'mark')::numeric
                                       BETWEEN
                                       (g.item->>'min')::numeric
                                       AND (g.item->>'max')::numeric
+
                                 LIMIT 1
-                            ),'—')
+                            ), '—')
                         )
                         ORDER BY m.item->>'subject'
                     )
+
                     FROM jsonb_array_elements(
                         CASE
                             WHEN jsonb_typeof(v_state->'marks') = 'array'
@@ -369,20 +396,25 @@ BEGIN
                             ELSE '[]'::jsonb
                         END
                     ) m(item)
+
                     WHERE m.item->>'learner' = v_learner->>'id'
                       AND m.item->>'exam' = ex.item->>'id'
-                ),'[]'::jsonb),
+
+                ), '[]'::jsonb),
 
                 'comment',
-                coalesce(v_learner->>'teacherReportComment','')
+                coalesce(v_learner->>'teacherReportComment', '')
             )
+
             ORDER BY
-                coalesce(ex.item->>'year','') DESC,
-                coalesce(ex.item->>'term','') DESC
+                coalesce(ex.item->>'year', '') DESC,
+                coalesce(ex.item->>'term', '') DESC
         ),
         '[]'::jsonb
     )
+
     INTO v_assessments
+
     FROM jsonb_array_elements(
         CASE
             WHEN jsonb_typeof(v_state->'exams') = 'array'
@@ -391,7 +423,7 @@ BEGIN
         END
     ) ex(item)
 
-    WHERE lower(coalesce(ex.item->>'publishToParents','false'))
+    WHERE lower(coalesce(ex.item->>'publishToParents', 'false'))
           = 'true'
 
       AND EXISTS (
@@ -403,12 +435,13 @@ BEGIN
                   ELSE '[]'::jsonb
               END
           ) m(item)
+
           WHERE m.item->>'learner' = v_learner->>'id'
             AND m.item->>'exam' = ex.item->>'id'
       );
 
 
-    -- Return parent results.
+    -- Return verified learner results.
 
     RETURN jsonb_build_object(
 
@@ -424,7 +457,7 @@ BEGIN
         ),
 
         'motto',
-        coalesce(v_state#>>'{settings,motto}',''),
+        coalesce(v_state#>>'{settings,motto}', ''),
 
         'learner',
         jsonb_build_object(
@@ -435,7 +468,7 @@ BEGIN
         ),
 
         'assessments',
-        coalesce(v_assessments,'[]'::jsonb)
+        coalesce(v_assessments, '[]'::jsonb)
 
     );
 
@@ -443,15 +476,19 @@ END;
 $$;
 
 
--- 7. Function permissions.
+-- 7. FUNCTION PERMISSIONS
 
-REVOKE ALL ON FUNCTION public.get_public_learner_results(
-    uuid, text, text, text
-) FROM PUBLIC;
+REVOKE ALL ON FUNCTION
+    public.get_public_learner_results(uuid, text, text, text)
+FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION public.get_public_learner_results(
-    uuid, text, text, text
-) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION
+    public.get_public_learner_results(uuid, text, text, text)
+TO anon, authenticated;
 
 
 COMMIT;
+
+-- ============================================================
+-- END OF JENGAEDU PARENT RESULTS PORTAL MIGRATION
+-- ============================================================
