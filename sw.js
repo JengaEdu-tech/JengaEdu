@@ -1,10 +1,55 @@
-/* JengaEdu offline application shell. Dynamic school data remains in the app's local database. */
-const CACHE_NAME = 'jengaedu-shell-v1';
-const APP_SHELL = ['./','./index.html','./workspace.html','./app.js','./style.css','./phase2-dashboard.css','./phase3-modules.css','./phase4-controls.css','./accessibility-theme.css','./jengaedu-sidebar-refresh.css','./jengaedu-visual-refresh.css','./jengaedu-theme-engine.css','./jengaedu-v6.css','./jengaedu-v7.css','./sponsor-ticker.css','./manifest.webmanifest'];
-self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.filter(Boolean))).then(()=>self.skipWaiting())); });
-self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
+/* JengaEdu offline shell. User data is stored separately in IndexedDB/localStorage. */
+const CACHE_NAME = 'jengaedu-shell-v3';
+const APP_SHELL = [
+  './', './index.html', './workspace.html', './app.js', './style.css',
+  './phase2-dashboard.css', './phase3-modules.css', './phase4-controls.css',
+  './accessibility-theme.css', './jengaedu-sidebar-refresh.css',
+  './jengaedu-visual-refresh.css', './jengaedu-theme-engine.css',
+  './jengaedu-v6.css', './jengaedu-v7.css', './sponsor-ticker.css',
+  './manifest.webmanifest'
+];
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // Missing optional CSS must not abort the whole service-worker installation.
+    await Promise.all(APP_SHELL.map(async path => {
+      try { const response = await fetch(path, {cache:'reload'}); if (response.ok) await cache.put(path, response); }
+      catch (_) { /* An optional asset can be fetched on a later online visit. */ }
+    }));
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(key => key.startsWith('jengaedu-shell-') && key !== CACHE_NAME).map(key => caches.delete(key))
+  )).then(() => self.clients.claim()));
+});
 self.addEventListener('fetch', event => {
-  const req=event.request; if(req.method!=='GET') return;
-  const url=new URL(req.url); if(url.origin!==self.location.origin) return;
-  event.respondWith(caches.match(req).then(cached=>cached||fetch(req).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE_NAME).then(c=>c.put(req,copy));}return res;}).catch(()=>caches.match('./workspace.html')||caches.match('./index.html'))));
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const fresh = await fetch(request);
+        if (fresh.ok) { const cache = await caches.open(CACHE_NAME); cache.put(request, fresh.clone()); }
+        return fresh;
+      } catch (_) {
+        return (await caches.match(request)) || (await caches.match('./workspace.html')) || (await caches.match('./index.html'));
+      }
+    })());
+    return;
+  }
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    try {
+      const fresh = await fetch(request);
+      if (fresh.ok) { const cache = await caches.open(CACHE_NAME); cache.put(request, fresh.clone()); }
+      return fresh;
+    } catch (_) {
+      return new Response('This resource is not available offline.', {status:503, headers:{'Content-Type':'text/plain'}});
+    }
+  })());
 });
