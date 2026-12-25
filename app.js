@@ -19,7 +19,7 @@ const DEFAULT_SUPABASE_CONFIG={
 // Set only after a successful school-membership lookup. Never fall back to the legacy shared row.
 let SHARED_STATE_ID=null;
 let activeSchool=null;
-let cloud=null, cloudReady=false, cloudUser=null, cloudStaffRole="", cloudSyncBusy=false, cloudSavePending=false;
+let cloud=null, cloudReady=false, cloudUser=null, cloudStaffRole="", cloudSyncBusy=false, cloudSavePending=false, cloudSaveInFlight=null;
 // Subscription payments are tracked separately; non-payment never blocks an authorised school workspace.
 let cloudBaseDb=null, cloudLastUpdatedAt=0, cloudRefreshTimer=null, invitedSessionNeedsPassword=false, subscriptionRestricted=false, subscriptionAccessIssue="";
 let cloudConfigFingerprint="";
@@ -336,17 +336,26 @@ const CLOUD_PATCH_ARRAY_KEYS=["learners","teachers","teacherLoads","payments","m
 const CLOUD_PATCH_OBJECT_KEYS=["settings","fees","subjectConfigs","timetableMeta"];
 
 function buildCloudPatch(local,base){
-  const upserts={},deletes={};
+  const upserts={},deletes={},expected={};
   for(const key of CLOUD_PATCH_ARRAY_KEYS){
     const l=Array.isArray(local?.[key])?local[key]:[];
     const b=Array.isArray(base?.[key])?base[key]:[];
     const lm=new Map(l.filter(x=>x&&x.id!=null).map(x=>[String(x.id),x]));
     const bm=new Map(b.filter(x=>x&&x.id!=null).map(x=>[String(x.id),x]));
-    const changed=[];
-    for(const [id,item] of lm) if(!bm.has(id)||!sameJson(item,bm.get(id))) changed.push(cloneDb(item));
+    const changed=[],expectedRows={};
+    for(const [id,item] of lm){
+      if(!bm.has(id)||!sameJson(item,bm.get(id))){
+        changed.push(cloneDb(item));
+        // The database checks this exact base version under the same row lock
+        // used to apply the patch. null means this is an insert, not an update.
+        expectedRows[id]=bm.has(id)?cloneDb(bm.get(id)):null;
+      }
+    }
     const removed=[...bm.keys()].filter(id=>!lm.has(id));
+    for(const id of removed)expectedRows[id]=cloneDb(bm.get(id));
     if(changed.length)upserts[key]=changed;
     if(removed.length)deletes[key]=removed;
+    if(Object.keys(expectedRows).length)expected[key]=expectedRows;
   }
   const objects={};
   for(const key of CLOUD_PATCH_OBJECT_KEYS){
@@ -361,8 +370,28 @@ function buildCloudPatch(local,base){
       objects[key]={set:changed,remove:removed};
     }else objects[key]={replace:cloneDb(l)};
   }
-  return {upserts,deletes,objects};
+  return {upserts,deletes,objects,expected};
 }
+function findCloudPatchConflicts(local,base,remote){
+  const patch=buildCloudPatch(local,base),conflicts=[];
+  for(const [key,rows] of Object.entries(patch.expected||{})){
+    const remoteRows=Array.isArray(remote?.[key])?remote[key]:[];
+    const upserts=new Map((patch.upserts?.[key]||[]).map(row=>[String(row.id),row]));
+    for(const [id,expected] of Object.entries(rows||{})){
+      const candidate=upserts.get(String(id))||null;
+      const match=candidate||expected;
+      const current=remoteRows.find(row=>String(row?.id)===String(id))||
+        (key==="marks"&&match?remoteRows.find(row=>String(row?.learner)===String(match.learner)&&String(row?.exam)===String(match.exam)&&String(row?.subject)===String(match.subject)):null);
+      if(expected===null){
+        if(current&&!sameJson(current,candidate))conflicts.push({collection:key,id,kind:"insert"});
+      }else if(!current||(!sameJson(current,expected)&&!sameJson(current,candidate))){
+        conflicts.push({collection:key,id,kind:candidate?"update":"delete"});
+      }
+    }
+  }
+  return conflicts;
+}
+
 function applyCloudPatchLocally(base,patch){
   const out=cloneDb(base)||{};
   for(const [key,rows] of Object.entries(patch.upserts||{})){
@@ -425,6 +454,13 @@ async function restoreOfflineSnapshot(remoteData){
   if(!item){try{item=JSON.parse(localStorage.getItem("jengaedu_offline_fallback_"+String(activeSchool.id))||"null")}catch(e){}}
   if(!item?.pending||!item.snapshot)return false;
   const remote=sanitizeCloudDb(remoteData||{}),base=item.base||{};
+  const conflicts=findCloudPatchConflicts(item.snapshot,base,remote);
+  if(conflicts.length){
+    localStorage.setItem("jengaedu_sync_conflict",String(conflicts.length));
+    localStorage.setItem("jengaedu_sync_pending","true");
+    console.warn("Offline records require conflict review",conflicts);
+    return false;
+  }
   db=sanitizeCloudDb(mergeSharedData(remote,item.snapshot,base));normalizeDbShape();
   cloudBaseDb=cloneDb(remote);localStorage.setItem(KEY,JSON.stringify(db));
   return true;
@@ -438,6 +474,13 @@ async function syncOfflineSnapshot(){
     const {data,error}=await cloud.from("school_state_shared").select("data,updated_at").eq("id",activeSchool.id).maybeSingle();
     if(error)throw error;
     const remote=sanitizeCloudDb(data?.data||cloudBaseDb||{});
+    const conflicts=findCloudPatchConflicts(item.snapshot,item.base||{},remote);
+    if(conflicts.length){
+      localStorage.setItem("jengaedu_sync_conflict",String(conflicts.length));
+      localStorage.setItem("jengaedu_sync_pending","true");
+      toast(`${conflicts.length} offline record conflict(s) need review. No cloud records were overwritten.`);
+      return false;
+    }
     db=sanitizeCloudDb(mergeSharedData(remote,item.snapshot,item.base||{}));normalizeDbShape();
     cloudBaseDb=cloneDb(remote);cloudLastUpdatedAt=new Date(data?.updated_at||0).getTime()||cloudLastUpdatedAt;
     localStorage.setItem(KEY,JSON.stringify(db));
@@ -447,7 +490,7 @@ async function syncOfflineSnapshot(){
   }catch(e){console.warn("Offline sync remains queued",e);localStorage.setItem("jengaedu_sync_pending","true");return false}
 }
 
-async function cloudSave(force=false){
+async function cloudSaveNow(force=false){
   if(!cloud||!cloudUser||!activeSchool?.id||SHARED_STATE_ID!==activeSchool.id){if(force)toast("Cloud save stopped: no active school workspace is linked to this account.");return false}
   const localSnapshot=sanitizeCloudDb(cloneDb(db));
   const baseSnapshot=cloneDb(cloudBaseDb);
@@ -456,7 +499,7 @@ async function cloudSave(force=false){
     try{
       const {data:remote,error:readError}=await cloud.from("school_state_shared").select("id,data,updated_at").eq("id",SHARED_STATE_ID).maybeSingle();
       if(readError)throw readError;
-      if(remote?.data){cloudBaseDb=cloneDb(remote.data);return cloudSave(force)}
+      if(remote?.data){cloudBaseDb=cloneDb(remote.data);return cloudSaveNow(force)}
       const {data:ok,error}=await cloud.rpc("save_school_state_shared_cas",{p_id:SHARED_STATE_ID,p_data:localSnapshot,p_expected_updated_at:null});
       if(error)throw error;
       if(!ok)return false;
@@ -489,6 +532,7 @@ async function cloudSave(force=false){
     const currentLocal=cloneDb(db);
     db=sameJson(currentLocal,localSnapshot)?sanitizeCloudDb(saved):sanitizeCloudDb(mergeSharedData(saved,currentLocal,localSnapshot));
     localStorage.setItem(KEY,JSON.stringify(db));
+    localStorage.removeItem("jengaedu_sync_conflict");
     if(sameJson(currentLocal,localSnapshot)){
       try{await offlineQueueDelete(activeSchool.id)}catch(e){}
       try{localStorage.removeItem("jengaedu_offline_fallback_"+String(activeSchool.id))}catch(e){}
@@ -498,24 +542,38 @@ async function cloudSave(force=false){
     return true;
   }catch(e){
     console.error("JengaEdu concurrent cloud save failed",e);
-    // Older deployments can continue using CAS until the patch migration is applied.
-    if(/apply_school_state_patch|function.*not found|schema cache|unsupported record collection/i.test(String(e.message||e))){
-      try{
-        const {data:remote,error:readError}=await cloud.from("school_state_shared").select("id,data,updated_at").eq("id",SHARED_STATE_ID).maybeSingle();
-        if(readError)throw readError;
-        const merged=sanitizeCloudDb(remote?.data?mergeSharedData(remote.data,localSnapshot,baseSnapshot):localSnapshot);
-        const {data:ok,error}=await cloud.rpc("save_school_state_shared_cas",{p_id:SHARED_STATE_ID,p_data:merged,p_expected_updated_at:remote?.updated_at||null});
-        if(error)throw error;
-        if(ok){cloudBaseDb=cloneDb(merged);db=cloneDb(merged);cloudLastUpdatedAt=new Date(ok).getTime()||Date.now();localStorage.setItem(KEY,JSON.stringify(db));try{await offlineQueueDelete(activeSchool.id)}catch(e){};try{localStorage.removeItem("jengaedu_offline_fallback_"+String(activeSchool.id))}catch(e){};return true}
-      }catch(fallbackError){console.error("CAS fallback failed",fallbackError)}
+    if(String(e.code||"")==="40001"||/record conflict/i.test(String(e.message||""))){
+      localStorage.setItem("jengaedu_sync_conflict","1");
+      localStorage.setItem("jengaedu_sync_pending","true");
+      if(force)toast("Another teacher changed this record first. Your local copy is preserved; refresh and review before retrying.");
+      return false;
     }
-    if(force)toast("Cloud save failed: "+(e.message||e));
+    if(/apply_school_state_patch|function.*not found|schema cache|unsupported record collection/i.test(String(e.message||e))){
+      localStorage.setItem("jengaedu_sync_pending","true");
+      if(force)toast("The concurrent-save SQL migration is missing or outdated. Apply migration 202612250003 before syncing. Your local queue is retained.");
+      return false;
+    }
+    if(force)toast("Cloud save failed: "+(e.message||e)+". Your local queue is retained; no full-database overwrite fallback was attempted.");
     return false;
   }
 }
 
+// Serialize saves initiated by the same browser tab. Different teachers/devices
+// still save independently; the database merges their record-level patches.
+async function cloudSave(force=false){
+  if(cloudSaveInFlight){
+    const firstResult=await cloudSaveInFlight;
+    if(!firstResult)return false;
+    const latest=sanitizeCloudDb(cloneDb(db));
+    if(cloudBaseDb&&!sameJson(latest,cloudBaseDb))return cloudSave(force);
+    return true;
+  }
+  cloudSaveInFlight=cloudSaveNow(force).finally(()=>{cloudSaveInFlight=null});
+  return await cloudSaveInFlight;
+}
+
 async function cloudRefresh(){
-  if(!cloud||!cloudUser||!activeSchool?.id||SHARED_STATE_ID!==activeSchool.id||cloudSyncBusy)return;
+  if(!cloud||!cloudUser||!activeSchool?.id||SHARED_STATE_ID!==activeSchool.id||cloudSyncBusy||cloudSaveInFlight)return;
   const {data,error}=await cloud.from("school_state_shared").select("data,updated_at").eq("id",SHARED_STATE_ID).maybeSingle();
   if(error){console.error(error);return}
   const remoteTime=new Date(data?.updated_at||0).getTime()||0;
@@ -523,6 +581,15 @@ async function cloudRefresh(){
     const remoteDb=sanitizeCloudDb(data.data);
     const hasLocalChanges=cloudBaseDb&&!sameJson(db,cloudBaseDb);
     if(hasLocalChanges){
+      const conflicts=findCloudPatchConflicts(db,cloudBaseDb,remoteDb);
+      if(conflicts.length){
+        localStorage.setItem("jengaedu_sync_conflict",String(conflicts.length));
+        localStorage.setItem("jengaedu_sync_pending","true");
+        cloudLastUpdatedAt=remoteTime;
+        jengaOfflineIndicator();
+        toast(`${conflicts.length} record conflict(s): another teacher has newer changes. Your local work has not been overwritten.`);
+        return;
+      }
       db=sanitizeCloudDb(mergeSharedData(remoteDb,db,cloudBaseDb));
       normalizeDbShape();
       cloudBaseDb=cloneDb(remoteDb);
@@ -570,9 +637,10 @@ function jengaOfflineIndicator(){
   let el=document.getElementById("jengaOfflineStatus");
   if(!el){el=document.createElement("div");el.id="jengaOfflineStatus";el.setAttribute("role","status");el.style.cssText="position:sticky;top:0;z-index:9999;padding:7px 12px;text-align:center;font:600 12px system-ui;background:#e0f2fe;color:#075985;border-bottom:1px solid #7dd3fc";document.body.prepend(el)}
   const online=navigator.onLine,pending=localStorage.getItem("jengaedu_sync_pending");
-  el.textContent=!online?"OFFLINE MODE · Saved on this device. Sync will resume after reconnection.":pending==="true"?"SYNC PENDING · Your offline records are safely queued on this device.":pending==="local-only"?"DEVICE-ONLY MODE · Sign in to a school workspace to back up records.":"ONLINE · JengaEdu is ready";
-  el.style.background=!online?"#fef3c7":pending==="true"?"#dbeafe":"#dcfce7";
-  el.style.color=!online?"#92400e":pending==="true"?"#1e40af":"#166534";
+  const conflicts=localStorage.getItem("jengaedu_sync_conflict");
+  el.textContent=conflicts?`SYNC CONFLICT · ${conflicts} record(s) need review. Local copy is preserved; no conflicting cloud update was applied.`:!online?"OFFLINE MODE · Saved on this device. Sync will resume after reconnection.":pending==="true"?"SYNC PENDING · Your offline records are safely queued on this device.":pending==="local-only"?"DEVICE-ONLY MODE · Sign in to a school workspace to back up records.":"ONLINE · JengaEdu is ready";
+  el.style.background=conflicts?"#fee2e2":!online?"#fef3c7":pending==="true"?"#dbeafe":"#dcfce7";
+  el.style.color=conflicts?"#991b1b":!online?"#92400e":pending==="true"?"#1e40af":"#166534";
 }
 window.addEventListener("online",async()=>{jengaOfflineIndicator();if(cloudReady&&localStorage.getItem("jengaedu_sync_pending")==="true")await syncOfflineSnapshot();jengaOfflineIndicator()});
 window.addEventListener("offline",jengaOfflineIndicator);
@@ -669,7 +737,7 @@ function audit(action){
     date:new Date().toISOString()
   });
   db.audit=db.audit.slice(0,1000);
-  save();
+  return save();
 }
 function defaultGradingScale(){return [{min:41,max:50,grade:"EE1",description:"Exceeding Expectations 1"},{min:36,max:40.99,grade:"EE2",description:"Exceeding Expectations 2"},{min:31,max:35.99,grade:"ME1",description:"Meeting Expectations 1"},{min:25,max:30.99,grade:"ME2",description:"Meeting Expectations 2"},{min:21,max:24.99,grade:"AE1",description:"Approaching Expectations 1"},{min:15,max:20.99,grade:"AE2",description:"Approaching Expectations 2"},{min:6,max:14.99,grade:"BE1",description:"Below Expectations 1"},{min:0,max:5.99,grade:"BE2",description:"Below Expectations 2"}]}
 function activeGradingScale(){if(!Array.isArray(db.settings.gradingScale)||!db.settings.gradingScale.length)db.settings.gradingScale=defaultGradingScale();return db.settings.gradingScale}
@@ -3187,8 +3255,31 @@ function refreshMarkSubjectsV3(){const c=document.getElementById("f_mclass")?.va
 function Marks(){const e=db.exams.find(x=>String(x.term)===String(db.settings.term)&&String(x.year)===String(db.settings.year))?.id||db.exams[0]?.id||"",c="Grade 1",ex=db.exams.find(x=>x.id===e),s=subjectsForPeriod(c,ex?.year,ex?.term)[0]||"";document.getElementById("content").innerHTML=`<div class="card"><div class="pagehero"><div><h2>Marks Entry</h2><p>All active subjects for the selected class and assessment period are available. Changing class or assessment refreshes the subject list.</p></div><span class="badge">CBC • ${esc(db.settings.term)} ${esc(db.settings.year)}</span></div><div class="formgrid">${`<div class="field"><label>Assessment</label><select id="f_mex">${db.exams.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(e)?"selected":""}>${esc(x.name||x.type||"Assessment")} • ${esc(x.term||"")} ${esc(String(x.year||""))}</option>`).join("")}</select></div>`}${field("Class","mclass",c,"select",classes)}${field("Subject","msub",s,"select",subjectsForPeriod(c,ex?.year,ex?.term))}</div><div class="toolbar"><button onclick="loadMarks()">Load Learners</button><button class="success" onclick="saveMarks()">Save Marks</button><button class="light" onclick="document.getElementById('marksCsvFile').click()">⬆ Upload Marks CSV</button><button class="light" onclick="downloadDedicatedCsvTemplate('marks')">Download Marks CSV Template</button><button class="success" onclick="marksRegisterForm()">⬇ Manual Marks Collection Sheet (PDF)</button><input id="marksCsvFile" type="file" accept=".csv,text/csv" style="display:none" onchange="uploadMarksCsv(this)"><button class="light" onclick="show('Subjects')">Manage Class Subjects</button></div><div id="marktable" class="tablewrap" style="margin-top:15px"></div></div>`;document.getElementById("f_mclass")?.addEventListener("change",()=>{refreshMarkSubjectsV3();document.getElementById("marktable").innerHTML=""});document.getElementById("f_mex")?.addEventListener("change",()=>{refreshMarkSubjectsV3();document.getElementById("marktable").innerHTML=""})}
 function markMaxForExam(examId){const ex=db.exams.find(x=>String(x.id)===String(examId))||{};return /KCSE/i.test((ex.type||"")+" "+(ex.name||""))?100:50;}
 function loadMarks(){const c=v("mclass"),e=v("mex"),s=v("msub"),ex=db.exams.find(x=>x.id===e),valid=subjectsForPeriod(c,ex?.year,ex?.term),max=markMaxForExam(e);if(!valid.includes(s)){toast("That subject is not active for this class in the selected assessment period");return}const ls=db.learners.filter(l=>l.class===c&&l.status!=="Archived");document.getElementById("marktable").innerHTML=`<div class="small" style="margin-bottom:8px">${esc(c)} • ${esc(s)} • ${esc(ex?.name||"")} — enter marks out of ${max}. ${max===100?"KCSE letter grades require verified subject-specific KNEC boundaries.":"CBC competency band shown as a guide."}</div><div id="marksProgress" class="marks-progress"><div class="marks-progress-head"><b>Marks entry progress</b><strong id="marksProgressText">0% complete</strong></div><div class="marks-progress-track"><span id="marksProgressBar" style="width:0%"></span></div><p id="marksProgressDetail" class="small">0 of ${ls.length} learners have marks entered.</p></div><table class="table marktable"><thead><tr><th>#</th><th>Admission</th><th>Learner</th><th>Marks / ${max}</th><th>Grade guide</th></tr></thead><tbody>${ls.map((l,i)=>{const m=db.marks.find(x=>x.learner===l.id&&x.exam===e&&x.subject===s);return `<tr><td>${i+1}</td><td>${esc(l.adm)}</td><td>${esc(l.name)}</td><td><input class="markinput" data-id="${l.id}" value="${m?.mark??""}" type="number" min="0" max="${max}" step="0.01" oninput="this.closest('tr').querySelector('.gradecell').textContent=${max===50?"this.value===''?'':grade(this.value)":"'Pending verified KNEC boundary'"};updateMarksProgress()"></td><td class="gradecell">${m?(max===50?grade(m.mark):"Pending verified KNEC boundary"):""}</td></tr>`}).join("")||`<tr><td colspan="5"><div class="empty">No active learners in ${esc(c)}.</div></td></tr>`}</tbody></table>`;updateMarksProgress()}
-function saveMarks(){const e=v("mex"),c=v("mclass"),s=v("msub"),ex=db.exams.find(x=>x.id===e),max=markMaxForExam(e);if(!e||!c||!s||!subjectsForPeriod(c,ex?.year,ex?.term).includes(s)){toast("Select a valid assessment, class and subject");return}let bad=false;document.querySelectorAll(".markinput").forEach(inp=>{const val=inp.value;if(val!==""&&(Number(val)<0||Number(val)>max)){bad=true;return}const i=db.marks.findIndex(m=>m.learner===inp.dataset.id&&m.exam===e&&m.subject===s);if(val===""){if(i>=0)db.marks.splice(i,1);return}const o={id:i>=0?db.marks[i].id:uid("M"),learner:inp.dataset.id,class:c,subject:s,exam:e,mark:Number(val),year:ex?.year,term:ex?.term};if(i>=0)db.marks[i]=o;else db.marks.push(o)});if(bad){toast(`Marks must be between 0 and ${max}`);return}save();audit(`Marks saved: ${c} — ${s}`);toast(`${s} marks saved for ${c}`)}
-function uploadMarksCsv(input){readCsvFileInput(input,text=>{const rows=parseDedicatedCsv(text);if(!rows.length){toast("CSV is empty or missing a header row");return}const examId=v("mex"),className=v("mclass"),subject=v("msub"),exam=db.exams.find(x=>x.id===examId),max=markMaxForExam(examId);if(!exam||!className||!subject){toast("Select assessment, class and subject before uploading");input.value="";return}let added=0,updated=0,skipped=0;rows.forEach(r=>{const adm=csvGet(r,["admission_number","admission","adm","adm_no"]),raw=csvGet(r,["mark","marks","score"]),learner=db.learners.find(x=>String(x.adm||"").trim().toLowerCase()===String(adm).trim().toLowerCase()&&x.class===className&&x.status!=="Archived"),n=Number(raw);if(!learner||raw===""||!Number.isFinite(n)||n<0||n>max){skipped++;return}const i=db.marks.findIndex(x=>x.learner===learner.id&&x.exam===examId&&x.subject===subject),rec={id:i>=0?db.marks[i].id:uid("M"),learner:learner.id,class:className,subject,exam:examId,mark:n,year:exam.year,term:exam.term};if(i>=0){db.marks[i]=rec;updated++;}else{db.marks.push(rec);added++;}});if(added+updated){save();audit(`Marks CSV uploaded: ${added} new, ${updated} updated`);}input.value="";toast(`Marks uploaded: ${added} added, ${updated} updated, ${skipped} skipped. Maximum mark: ${max}.`);loadMarks();});}
+async function saveMarks(){
+ const e=v("mex"),c=v("mclass"),s=v("msub"),ex=db.exams.find(x=>x.id===e),max=markMaxForExam(e);
+ if(!e||!c||!s||!subjectsForPeriod(c,ex?.year,ex?.term).includes(s)){toast("Select a valid assessment, class and subject");return}
+ let bad=false,changed=0,blankExisting=0;
+ const inputs=[...document.querySelectorAll(".markinput")];
+ for(const inp of inputs){
+  const val=String(inp.value??"").trim();
+  if(val!==""&&(!Number.isFinite(Number(val))||Number(val)<0||Number(val)>max)){bad=true;break}
+ }
+ if(bad){toast(`Marks must be between 0 and ${max}`);return}
+ for(const inp of inputs){
+  const val=String(inp.value??"").trim();
+  const i=db.marks.findIndex(m=>String(m.learner)===String(inp.dataset.id)&&String(m.exam)===String(e)&&String(m.subject)===String(s));
+  // A blank cell is not a delete command. It may be blank because this screen
+  // was loaded before another teacher saved a mark. Preserve the cloud record.
+  if(val===""){if(i>=0)blankExisting++;continue}
+  const o={id:i>=0?db.marks[i].id:uid("M"),learner:inp.dataset.id,class:c,subject:s,exam:e,mark:Number(val),year:ex?.year,term:ex?.term};
+  if(i>=0){if(!sameJson(db.marks[i],o)){db.marks[i]=o;changed++}}
+  else{db.marks.push(o);changed++}
+ }
+ const ok=await audit(`Marks saved: ${c} — ${s}`);
+ if(!ok){toast("Marks are saved on this device but the cloud has not confirmed them. Sync again; conflicting edits are protected and must be reviewed.");return}
+ toast(`${changed} mark record(s) saved for ${c}.${blankExisting?` ${blankExisting} blank existing cell(s) were preserved.`:""}`);
+}
+function uploadMarksCsv(input){readCsvFileInput(input,async text=>{const rows=parseDedicatedCsv(text);if(!rows.length){toast("CSV is empty or missing a header row");return}const examId=v("mex"),className=v("mclass"),subject=v("msub"),exam=db.exams.find(x=>x.id===examId),max=markMaxForExam(examId);if(!exam||!className||!subject){toast("Select assessment, class and subject before uploading");input.value="";return}let added=0,updated=0,skipped=0;rows.forEach(r=>{const adm=csvGet(r,["admission_number","admission","adm","adm_no"]),raw=csvGet(r,["mark","marks","score"]),learner=db.learners.find(x=>String(x.adm||"").trim().toLowerCase()===String(adm).trim().toLowerCase()&&x.class===className&&x.status!=="Archived"),n=Number(raw);if(!learner||raw===""||!Number.isFinite(n)||n<0||n>max){skipped++;return}const i=db.marks.findIndex(x=>x.learner===learner.id&&x.exam===examId&&x.subject===subject),rec={id:i>=0?db.marks[i].id:uid("M"),learner:learner.id,class:className,subject,exam:examId,mark:n,year:exam.year,term:exam.term};if(i>=0){db.marks[i]=rec;updated++;}else{db.marks.push(rec);added++;}});let saved=true;if(added+updated){saved=await audit(`Marks CSV uploaded: ${added} new, ${updated} updated`);}input.value="";toast(`Marks CSV: ${added} added, ${updated} updated, ${skipped} skipped.${saved?" Save confirmed or safely queued.":" Cloud confirmation pending; use Sync before signing out."} Maximum mark: ${max}.`);loadMarks();});}
 
 
 function teacherLoadForm(id=""){const x=db.teacherLoads.find(a=>a.id===id)||{teacherId:db.teachers[0]?.id||"",class:"Grade 4",subject:"",weeklyLessons:4};const os=subjectsForPeriod(x.class),teachers=(db.teachers||[]).map(t=>`<option value="${esc(t.id)}" ${t.id===x.teacherId?"selected":""}>${esc(t.name)}${t.staff?" — "+esc(t.staff):""}</option>`).join("");openModal(`<h2>${id?"Edit":"Add"} Teaching Assignment</h2><p class="small">A teacher may teach different subjects in different classes. These assignments are used by the timetable engine.</p><div class="formgrid"><div class="field"><label>Teacher</label><select id="f_tlteacher">${teachers}</select></div>${field("Class","tlclass",x.class,"select",classes)}${field("Subject","tlsub",x.subject||os[0]||"","select",os)}${field("Lessons / week","tlfreq",x.weeklyLessons||4,"number")}</div><div class="toolbar"><button onclick="saveTeacherLoad('${id}')">Save Assignment</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`);document.getElementById("f_tlclass")?.addEventListener("change",()=>{const c=v("tlclass"),s=document.getElementById("f_tlsub"),a=subjectsForPeriod(c);s.innerHTML=a.map(q=>`<option value="${esc(q)}">${esc(q)}</option>`).join("")})}

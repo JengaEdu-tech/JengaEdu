@@ -12,5 +12,3 @@
 @media(max-width:600px){.jenga-advert-strip{min-height:38px;gap:7px}.jenga-ad-label{margin-left:8px}.jenga-ad-cta{margin-right:8px;font-size:11px}.jenga-ad-track{animation-duration:28s}}
 /* Public site and login/workspace placement */
 body>.jenga-advert-strip{width:100%}
-#login .jenga-advert-strip{margin:0 0 14px;border-radius:12px}
-#app>.jenga-advert-strip{margin:0 0 14px;border-radius:10px}
