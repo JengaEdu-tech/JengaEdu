@@ -180,7 +180,7 @@ function mergeSharedData(server,local,base){
   if(!server)return cloneDb(local);
   if(!base)return cloneDb(local);
   const result=cloneDb(server);
-  const arrayKeys=["learners","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
+  const arrayKeys=["learners","learnerPromotions","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
   for(const key of arrayKeys){
     const l=Array.isArray(local?.[key])?local[key]:[], b=Array.isArray(base?.[key])?base[key]:[], remoteRows=Array.isArray(server?.[key])?server[key]:[];
     const sm=new Map(remoteRows.filter(x=>x&&x.id!=null).map(x=>[String(x.id),x]));
@@ -221,7 +221,7 @@ function mergeSharedData(server,local,base){
 
 function createFreshSchoolWorkspace(schoolName){
  const fresh=cloneDb(db)||{};
- const collections=["learners","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
+ const collections=["learners","learnerPromotions","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
  collections.forEach(key=>fresh[key]=[]);
  fresh.settings={school:schoolName||"New School",motto:"",term:"Term 1",year:String(new Date().getFullYear()),phone:"",email:"",schoolType:"Comprehensive",signatures:{}};
  fresh.subjectConfigs={};fresh.subjects=JSON.parse(JSON.stringify(defaultSubjects));
@@ -241,6 +241,7 @@ async function cloudLoad(){
     db=sanitizeCloudDb(data.data);
     normalizeDbShape();
     if(!Array.isArray(db.learners)) db.learners=[];
+if(!Array.isArray(db.learnerPromotions)) db.learnerPromotions=[];
     if(!Array.isArray(db.teachers)) db.teachers=[];
     if(!Array.isArray(db.teacherLoads)) db.teacherLoads=[];
     if(!Array.isArray(db.payments)) db.payments=[];
@@ -300,7 +301,7 @@ function normalizeDbShape(){
   if(!db || typeof db!=="object") db={};
   db.settings={school:"Your School Name",motto:"Building Better Schools, Together.",term:"Term 3",year:"2026",phone:"",email:"",...(db.settings||{})};
   if(!db.settings.signatures||typeof db.settings.signatures!=="object")db.settings.signatures={};
-  const arrays=["learners","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
+  const arrays=["learners","learnerPromotions","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
   for(const k of arrays) if(!Array.isArray(db[k])) db[k]=[];
   if(!Array.isArray(db.capitationTransactions)) db.capitationTransactions=[];
   if(!Array.isArray(db.bomBudgets)) db.bomBudgets=[];
@@ -332,7 +333,7 @@ function normalizeDbShape(){
   return db;
 }
 
-const CLOUD_PATCH_ARRAY_KEYS=["learners","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
+const CLOUD_PATCH_ARRAY_KEYS=["learners","learnerPromotions","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
 const CLOUD_PATCH_OBJECT_KEYS=["settings","fees","subjectConfigs","timetableMeta"];
 
 function buildCloudPatch(local,base){
@@ -685,6 +686,7 @@ if(!db.subjectConfigs) db.subjectConfigs={};
 if(!db.fees) db.fees={};
 if(!Array.isArray(db.teacherLoads)) db.teacherLoads=[];
 if(!Array.isArray(db.learners)) db.learners=[];
+if(!Array.isArray(db.learnerPromotions)) db.learnerPromotions=[];
 if(!Array.isArray(db.teachers)) db.teachers=[];
 if(!Array.isArray(db.payments)) db.payments=[];
 if(!Array.isArray(db.marks)) db.marks=[];
@@ -1769,8 +1771,77 @@ async function commitLearnerCsvImport(){
     toast(`Import complete: ${batch.newRecords.length} added; ${batch.existingMatches.length} already existed`);
   }catch(e){db=backup;localStorage.setItem(KEY,JSON.stringify(db));toast("Import failed: "+(e.message||e))}
 }
-function Learners(){let q=document.getElementById("lq")?.value||"";let rows=db.learners.filter(l=>l.status!=="Alumni"&&l.status!=="Deleted"&&(l.name+" "+l.adm+" "+l.assessmentNo+" "+l.birthEntryNo+" "+l.entryNo+" "+l.class+" "+(l.stream||"")).toLowerCase().includes(q.toLowerCase())).map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.adm)}</td><td>${esc(l.name)}</td><td>${esc(l.birthEntryNo||"")}</td><td>${esc(l.entryNo||"")}</td><td>${esc(l.assessmentNo||"")}</td><td>${esc(l.gender||"")}</td><td><span class="badge">${esc(learnerClassLabel(l))}</span></td><td>${esc(l.parent||"")}</td><td><button class="light" onclick="learnerForm('${l.id}')">Edit</button> <button class="danger" onclick="deleteLearnerRecord('${l.id}')">Delete</button> <button class="danger" onclick="archiveLearner('${l.id}')">Archive</button></td></tr>`).join("");document.getElementById("content").innerHTML=`<div class="card"><div class="section-title"><h2>Learner Register</h2><div class="toolbar"><input id="lq" placeholder="Search name/admission/assessment/class" value="${esc(q)}" oninput="Learners()"><button onclick="learnerForm()">+ Add Learner</button><button class="success" onclick="quickLearnerAdd()">⚡ Quick Add Learners</button><button class="success" onclick="learnerForm('','Grade 10')">＋ Admit to Grade 10</button><button class="success" onclick="importLearnersCsv()">Import Learners CSV</button><button class="light" onclick="printClassList()">Print Class List</button><button class="success" onclick="marksRegisterForm()">📝 Marks Register</button><button class="warning" onclick="mealRegisterForm()">🍽️ Meals Register</button></div></div><p class="small">New ECDE/Primary admissions use KP001–KP999; Junior Secondary uses KJ-series numbers; direct Senior Secondary admissions into Grade 10 use KS-series numbers. Grade 9 is never promoted into Grade 10. Use the CSV import to add several learners at once.</p><div class="tablewrap"><table class="table"><thead><tr><th>#</th><th>Admission</th><th>Name</th><th>Birth Certificate No.</th><th>Entry No.</th><th>KNEC Assessment No.</th><th>Gender</th><th>Class / Stream</th><th>Parent/Guardian</th><th>Actions</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No learners found.</td></tr>'}</tbody></table></div></div>`}
+function Learners(){let q=document.getElementById("lq")?.value||"";let rows=db.learners.filter(l=>l.status!=="Alumni"&&l.status!=="Deleted"&&(l.name+" "+l.adm+" "+l.assessmentNo+" "+l.birthEntryNo+" "+l.entryNo+" "+l.class+" "+(l.stream||"")).toLowerCase().includes(q.toLowerCase())).map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.adm)}</td><td>${esc(l.name)}</td><td>${esc(l.birthEntryNo||"")}</td><td>${esc(l.entryNo||"")}</td><td>${esc(l.assessmentNo||"")}</td><td>${esc(l.gender||"")}</td><td><span class="badge">${esc(learnerClassLabel(l))}</span></td><td>${esc(l.parent||"")}</td><td><button class="light" onclick="learnerForm('${l.id}')">Edit</button> <button class="danger" onclick="deleteLearnerRecord('${l.id}')">Delete</button> <button class="danger" onclick="archiveLearner('${l.id}')">Archive</button></td></tr>`).join("");document.getElementById("content").innerHTML=`<div class="card"><div class="section-title"><h2>Learner Register</h2><div class="toolbar"><input id="lq" placeholder="Search name/admission/assessment/class" value="${esc(q)}" oninput="Learners()"><button onclick="learnerForm()">+ Add Learner</button><button class="success" onclick="bulkLearnerPromotionForm()">⬆ Bulk Promote Learners</button><button class="light" onclick="learnerPromotionHistory()">Promotion History</button><button class="success" onclick="quickLearnerAdd()">⚡ Quick Add Learners</button><button class="success" onclick="learnerForm('','Grade 10')">＋ Admit to Grade 10</button><button class="success" onclick="importLearnersCsv()">Import Learners CSV</button><button class="light" onclick="printClassList()">Print Class List</button><button class="success" onclick="marksRegisterForm()">📝 Marks Register</button><button class="warning" onclick="mealRegisterForm()">🍽️ Meals Register</button></div></div><p class="small">New ECDE/Primary admissions use KP001–KP999; Junior Secondary uses KJ-series numbers; direct Senior Secondary admissions into Grade 10 use KS-series numbers. Grade 9 is never promoted into Grade 10. Use the CSV import to add several learners at once.</p><div class="tablewrap"><table class="table"><thead><tr><th>#</th><th>Admission</th><th>Name</th><th>Birth Certificate No.</th><th>Entry No.</th><th>KNEC Assessment No.</th><th>Gender</th><th>Class / Stream</th><th>Parent/Guardian</th><th>Actions</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No learners found.</td></tr>'}</tbody></table></div></div>`}
 
+function bulkLearnerPromotionForm(){
+  if(typeof canManageSchoolTimetable!=="function"||!canManageSchoolTimetable()){
+    toast("Bulk promotion is restricted to the school administrator, headteacher and deputy headteacher.");return;
+  }
+  const active=(db.learners||[]).filter(l=>!['Archived','Deleted','Alumni','Transferred','Withdrawn'].includes(String(l.status||'Active')));
+  const sourceClasses=classes.filter(c=>c!=="Grade 12"&&active.some(l=>String(l.class)===c));
+  if(!sourceClasses.length){toast("There are no active learners available for promotion.");return;}
+  const year=String(Number(db.settings.year||new Date().getFullYear())+1);
+  const defaultSource=sourceClasses[0],defaultTarget=classes[Math.min(classes.indexOf(defaultSource)+1,classes.length-1)];
+  openModal(`<div class="pagehero"><div><span class="eyebrow">ACADEMIC YEAR TRANSITION</span><h2>⬆ Bulk Learner Promotion</h2><p>Review a class list, select eligible learners and approve one controlled promotion batch.</p></div></div>
+  <div class="formgrid">
+   <div class="field"><label>Promote learners from</label><select id="f_promSource">${sourceClasses.map((c,i)=>`<option value="${esc(c)}" ${i===0?"selected":""}>${esc(c)}</option>`).join('')}</select></div>
+   <div class="field"><label>Promote learners to</label><select id="f_promTarget">${classes.map(c=>`<option value="${esc(c)}" ${c===defaultTarget?"selected":""}>${esc(c)}</option>`).join('')}</select></div>
+   <div class="field"><label>Current academic year</label><input id="f_promFromYear" type="number" value="${esc(String(db.settings.year||new Date().getFullYear()))}"></div>
+   <div class="field"><label>Next academic year</label><input id="f_promToYear" type="number" value="${esc(year)}"></div>
+  </div>
+  <div class="card"><p class="small"><b>Important:</b> Grade 9 learners cannot be bulk-promoted to Grade 10; Grade 10 placement/admission is separate. Grade 12 leavers are excluded from this workflow and should be handled through the school’s approved exit/alumni process. Learner admission numbers, assessment numbers, identity details, photos, marks, attendance, fee history and reports are retained.</p></div>
+  <div class="toolbar"><button onclick="previewBulkLearnerPromotion()">Review eligible learners</button><button class="secondary" onclick="closeModal()">Cancel</button></div><div id="promotionPreview"></div>`);
+}
+function previewBulkLearnerPromotion(){
+  const source=document.getElementById('f_promSource')?.value,target=document.getElementById('f_promTarget')?.value;
+  const fromYear=String(document.getElementById('f_promFromYear')?.value||'').trim(),toYear=String(document.getElementById('f_promToYear')?.value||'').trim();
+  const out=document.getElementById('promotionPreview');if(!out)return;
+  if(!source||!target||source===target){toast("Choose different source and target classes.");return;}
+  if(!/^\d{4}$/.test(fromYear)||!/^\d{4}$/.test(toYear)||Number(toYear)<=Number(fromYear)){toast("Enter valid academic years; the next year must be later than the current year.");return;}
+  if(source==="Grade 9"&&target==="Grade 10"){toast("Grade 9 to Grade 10 is a separate Senior Secondary placement/admission process and cannot use bulk promotion.");return;}
+  const learners=(db.learners||[]).filter(l=>String(l.class)===source&&!['Archived','Deleted','Alumni','Transferred','Withdrawn'].includes(String(l.status||'Active')));
+  if(!learners.length){out.innerHTML='<p class="small">No eligible active learners were found in this class.</p>';return;}
+  out.innerHTML=`<div class="card" style="margin-top:14px"><h3>Review ${esc(source)} → ${esc(target)}</h3><p class="small">${learners.length} active learners found. All are selected initially. Untick repeaters or learners who should remain in this class. This review does not change learner records.</p><div class="toolbar"><button class="light" onclick="promotionToggleAll(true)">Select all</button><button class="light" onclick="promotionToggleAll(false)">Clear selection</button></div><div class="tablewrap"><table class="table"><thead><tr><th>Select</th><th>#</th><th>Admission</th><th>Learner</th><th>Stream</th><th>Decision</th></tr></thead><tbody>${learners.map((l,i)=>`<tr><td><input type="checkbox" class="promotion-learner-check" value="${esc(l.id)}" checked aria-label="Select ${esc(l.name)}"></td><td>${i+1}</td><td>${esc(l.adm||'')}</td><td>${esc(l.name||'')}</td><td>${esc(l.stream||'—')}</td><td><select class="promotion-decision" data-learner-id="${esc(l.id)}"><option value="promote">Promote</option><option value="repeat">Retain / repeat class</option></select></td></tr>`).join('')}</tbody></table></div><p class="small">Only checked learners marked “Promote” will change class. Retained learners stay in ${esc(source)}. Promotion history will be saved with the batch.</p><div class="toolbar"><button class="success" onclick="approveBulkLearnerPromotion()">Approve &amp; Save Promotion</button><button class="secondary" onclick="closeModal()">Cancel</button></div></div>`;
+}
+function promotionToggleAll(checked){document.querySelectorAll('.promotion-learner-check').forEach(el=>el.checked=!!checked);}
+async function approveBulkLearnerPromotion(){
+  if(typeof canManageSchoolTimetable!=="function"||!canManageSchoolTimetable()){toast("Only the school administrator, headteacher or deputy headteacher can approve learner promotion.");return;}
+  const source=document.getElementById('f_promSource')?.value,target=document.getElementById('f_promTarget')?.value;
+  const fromYear=String(document.getElementById('f_promFromYear')?.value||'').trim(),toYear=String(document.getElementById('f_promToYear')?.value||'').trim();
+  if(!source||!target||source===target||!/^\d{4}$/.test(fromYear)||!/^\d{4}$/.test(toYear)||Number(toYear)<=Number(fromYear)||(source==='Grade 9'&&target==='Grade 10')){toast("Promotion details are invalid. Review the source class, target class and academic years.");return;}
+  const selected=[...document.querySelectorAll('.promotion-learner-check:checked')].map(x=>String(x.value));
+  const promoteIds=selected.filter(id=>document.querySelector(`.promotion-decision[data-learner-id="${CSS.escape(id)}"]`)?.value!=='repeat');
+  if(!promoteIds.length){toast("Select at least one learner marked for promotion.");return;}
+  const candidates=promoteIds.map(id=>(db.learners||[]).find(l=>String(l.id)===id));
+  if(candidates.some(l=>!l||String(l.class)!==source||['Archived','Deleted','Alumni','Transferred','Withdrawn'].includes(String(l.status||'Active')))){
+    toast("The class list has changed since review. Close this window, refresh the register and review again; no learner was changed.");return;
+  }
+  const names=candidates.slice(0,5).map(l=>l.name).join(', ')+(candidates.length>5?` and ${candidates.length-5} others`:"");
+  if(!confirm(`Approve promotion of ${candidates.length} learner(s) from ${source} to ${target} for academic year ${toYear}?\n\n${names}\n\nThis action updates class only and records an audit history.`))return;
+  const beforeLearners=cloneDb(db.learners),beforeHistory=cloneDb(db.learnerPromotions||[]),beforeAudit=cloneDb(db.audit||[]);
+  const batchId=uid('PROM'),now=new Date().toISOString(),actor=currentUser?.username||cloudUser?.user_metadata?.full_name||'Authorised school administrator';
+  try{
+    for(const learner of candidates){
+      // Recheck immediately before mutation to avoid applying a stale class decision.
+      const live=db.learners.find(l=>String(l.id)===String(learner.id));
+      if(!live||String(live.class)!==source)throw new Error(`Learner ${learner.name||learner.adm} has changed class. Refresh and review again.`);
+      const previousClass=live.class,previousStream=live.stream||'';
+      live.class=target;live.updatedAt=now;live.updatedBy=cloudUser?.id||actor;
+      live.lastPromotionBatchId=batchId;live.lastPromotedAt=now;
+      (db.learnerPromotions||(db.learnerPromotions=[])).push({id:uid('PH'),batchId,learnerId:live.id,admission:live.adm||'',learnerName:live.name||'',fromClass:previousClass,toClass:target,fromStream:previousStream,toStream:previousStream,fromYear,toYear,createdAt:now,createdBy:actor});
+    }
+    db.audit=db.audit||[];db.audit.unshift({id:uid('AU'),user:cloudUser?.id||'Authenticated staff',teacherName:actor,action:`Bulk learner promotion approved: ${candidates.length} learners ${source} to ${target}, ${fromYear} to ${toYear} (Batch ${batchId})`,date:now});db.audit=db.audit.slice(0,1000);
+    const saved=await save();
+    if(saved!==true)throw new Error("The promotion could not be confirmed in the shared database. Your previous learner records have been restored locally; retry when connected.");
+    closeModal();Learners();
+    toast(`${candidates.length} learner(s) promoted. Promotion history saved${localStorage.getItem('jengaedu_sync_pending')==='true'?' and queued for cloud sync':' successfully'}.`);
+  }catch(error){db.learners=beforeLearners;db.learnerPromotions=beforeHistory;db.audit=beforeAudit;localStorage.setItem(KEY,JSON.stringify(db));try{await persistOfflineSnapshot()}catch(queueError){console.warn("Could not refresh offline snapshot after promotion rollback",queueError)}toast(error.message||"Promotion failed. No changes were retained.");}
+}
+function learnerPromotionHistory(){
+  if(typeof canManageSchoolTimetable!=="function"||!canManageSchoolTimetable()){toast("Promotion history is restricted to the school administrator, headteacher and deputy headteacher.");return;}
+  const rows=(db.learnerPromotions||[]).slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+  openModal(`<h2>📚 Learner Promotion History</h2><p class="small">A school-level audit trail of approved learner class changes. Previous learner records remain intact.</p><div class="tablewrap"><table class="table"><thead><tr><th>Date</th><th>Learner</th><th>Admission</th><th>From</th><th>To</th><th>Academic year</th><th>Approved by</th><th>Batch</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(String(x.createdAt||"").slice(0,10))}</td><td>${esc(x.learnerName||"")}</td><td>${esc(x.admission||"")}</td><td>${esc(x.fromClass||"")}</td><td>${esc(x.toClass||"")}</td><td>${esc(x.fromYear||"")} → ${esc(x.toYear||"")}</td><td>${esc(x.createdBy||"")}</td><td>${esc(x.batchId||"")}</td></tr>`).join("")||'<tr><td colspan="8">No learner promotions have been recorded.</td></tr>'}</tbody></table></div><div class="toolbar"><button class="secondary" onclick="closeModal()">Close</button></div>`);
+}
 function Alumni(){
   const q=(document.getElementById("alumniSearch")?.value||"").trim().toLowerCase();
   const rows=(db.learners||[]).filter(l=>["Alumni","Archived"].includes(String(l.status||""))&&(String(l.name||"")+" "+String(l.adm||"")+" "+String(l.class||"")).toLowerCase().includes(q)).map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.adm||"")}</td><td>${esc(l.name||"")}</td><td>${esc(learnerClassLabel(l))}</td><td>${esc(l.status||"")}</td><td><button class="success" onclick="restoreAlumni('${String(l.id).replace(/'/g,"\\'")}')">Restore to Learners</button></td></tr>`).join("");
