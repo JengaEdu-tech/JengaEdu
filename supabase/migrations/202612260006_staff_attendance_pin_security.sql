@@ -1,6 +1,16 @@
 -- JengaEdu staff attendance PIN security.
 -- Apply after 202612260005_register_staff_and_class_rep_lesson_reports.sql.
 BEGIN;
+DO $$
+BEGIN
+  IF to_regclass('public.school_staff_attendance') IS NULL THEN
+    RAISE EXCEPTION 'Missing prerequisite: run migration 202612260004_staff_daily_checkin_checkout.sql first';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='school_staff_attendance' AND column_name='staff_id')
+     OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='school_staff_attendance' AND column_name='actor_user_id') THEN
+    RAISE EXCEPTION 'Missing prerequisite: run migration 202612260005_register_staff_and_class_rep_lesson_reports.sql before the PIN security migration';
+  END IF;
+END $$;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 CREATE TABLE IF NOT EXISTS public.school_staff_attendance_pins (
   school_id uuid NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
@@ -39,9 +49,19 @@ END $$;
 REVOKE ALL ON FUNCTION public.jenga_staff_set_attendance_pin(uuid,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.jenga_staff_set_attendance_pin(uuid,text,text,text) TO authenticated;
 
--- Remove access to the earlier name-only RPCs; all new clock events must pass PIN verification.
-REVOKE ALL ON FUNCTION public.jenga_staff_check_in_by_register(uuid,text,text,timestamptz,boolean) FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION public.jenga_staff_check_out_by_register(uuid,text,text,timestamptz,boolean) FROM PUBLIC,anon,authenticated;
+-- Remove access to earlier name-only RPCs when they exist.
+-- These functions are created by migration 202612260005, but installations
+-- that applied only the PIN migration may not have them; a direct REVOKE
+-- would raise 42883 (undefined_function) and abort this entire migration.
+DO $$
+BEGIN
+  IF to_regprocedure('public.jenga_staff_check_in_by_register(uuid,text,text,timestamp with time zone,boolean)') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.jenga_staff_check_in_by_register(uuid,text,text,timestamptz,boolean) FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF to_regprocedure('public.jenga_staff_check_out_by_register(uuid,text,text,timestamp with time zone,boolean)') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.jenga_staff_check_out_by_register(uuid,text,text,timestamptz,boolean) FROM PUBLIC, anon, authenticated';
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.jenga_staff_check_in_by_register_pin(
  p_school_id uuid,p_staff_id text,p_staff_name text,p_event_at timestamptz,p_offline boolean DEFAULT false,p_pin text DEFAULT NULL
