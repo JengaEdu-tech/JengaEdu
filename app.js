@@ -1564,7 +1564,7 @@ Object.entries(jengaPageActions).forEach(([name, fn]) => {
 });
 
 const pages={
-      Dashboard:dashboard,Learners,Alumni,AssessmentAnalysis,Sponsors,
+      Dashboard:dashboard,Learners,Alumni,AssessmentAnalysis,Sponsors,StaffAttendance,
       SchoolControls,
       SchoolOperations,
       Teachers,StaffManagement,Marks,Exams,
@@ -3894,3 +3894,89 @@ function ttmSaveGroup(){
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
 })();
+
+
+/* ---------- Daily staff check-in / check-out ---------- */
+function jengaStaffToday(){
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`;
+}
+function jengaStaffTime(value){return value?new Date(value).toLocaleTimeString('en-KE',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit',hour12:true}):'—';}
+function jengaStaffDateFor(value){if(!value)return '';const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value));const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`;}
+function jengaStaffQueueKey(){return `jenga_staff_clock_queue_${activeSchool?.id||'no-school'}_${cloudUser?.id||'no-user'}`;}
+function jengaStaffQueueRead(){try{return JSON.parse(localStorage.getItem(jengaStaffQueueKey())||'[]')}catch(e){return []}}
+function jengaStaffQueueWrite(items){localStorage.setItem(jengaStaffQueueKey(),JSON.stringify(items));}
+function jengaStaffAdmin(){return ['school_admin'].includes(String(cloudStaffRole||currentUser?.role||activeSchool?.role||''));}
+async function jengaStaffSyncQueue(){
+  if(!navigator.onLine||!cloud||!activeSchool?.id||!cloudUser?.id)return;
+  let queue=jengaStaffQueueRead();if(!queue.length)return;
+  const remaining=[];
+  for(const item of queue){
+    const rpc=item.kind==='in'?'jenga_staff_check_in':'jenga_staff_check_out';
+    const {error}=await cloud.rpc(rpc,{p_school_id:activeSchool.id,p_event_at:item.eventAt,p_offline:true});
+    if(error){remaining.push(item);console.warn('Staff attendance sync deferred:',error.message);}
+  }
+  jengaStaffQueueWrite(remaining);
+}
+async function jengaStaffClock(kind){
+  if(!['in','out'].includes(kind)||!activeSchool?.id||!cloudUser?.id){toast('Sign in to your school account first.');return;}
+  const queue=jengaStaffQueueRead();
+  const today=jengaStaffToday();
+  const localToday=queue.filter(x=>jengaStaffDateFor(x.eventAt)===today);
+  if(kind==='in'&&(localToday.some(x=>x.kind==='in')||window.__jengaStaffToday?.checked_in_at)){toast('You have already checked in today.');return;}
+  if(kind==='out'&&!(localToday.some(x=>x.kind==='in')||window.__jengaStaffToday?.checked_in_at)){toast('Check in before checking out.');return;}
+  if(kind==='out'&&(localToday.some(x=>x.kind==='out')||window.__jengaStaffToday?.checked_out_at)){toast('You have already checked out today.');return;}
+  const eventAt=new Date().toISOString();
+  if(!navigator.onLine){queue.push({kind,eventAt,queuedAt:new Date().toISOString()});jengaStaffQueueWrite(queue);toast(kind==='in'?'Check-in saved offline. It will sync when internet returns.':'Check-out saved offline. It will sync when internet returns.');await StaffAttendance();return;}
+  const rpc=kind==='in'?'jenga_staff_check_in':'jenga_staff_check_out';
+  const {data,error}=await cloud.rpc(rpc,{p_school_id:activeSchool.id,p_event_at:eventAt,p_offline:false});
+  if(error){toast('Attendance was not saved: '+error.message);return;}
+  window.__jengaStaffToday=data||window.__jengaStaffToday;
+  toast(kind==='in'?'Morning check-in recorded.':'End-of-day check-out recorded.');
+  await StaffAttendance();
+}
+async function jengaStaffSaveTimes(){
+  const arrival=document.getElementById('staffArrivalTime')?.value||'08:00';
+  const departure=document.getElementById('staffDepartureTime')?.value||'16:00';
+  db.settings.staffReportingTime=arrival;db.settings.staffClosingTime=departure;
+  await save();toast('School staff attendance times saved.');await StaffAttendance();
+}
+function jengaStaffPrintRegister(){
+  const rows=window.__jengaStaffRegisterRows||[];const date=jengaStaffToday();
+  const body=rows.map((r,i)=>`<tr><td>${i+1}</td><td>${String(r.user_id||'').slice(0,8)}…</td><td>${jengaStaffTime(r.checked_in_at)}</td><td>${jengaStaffTime(r.checked_out_at)}</td><td>${r.checked_in_at&&r.checked_out_at?((new Date(r.checked_out_at)-new Date(r.checked_in_at))/3600000).toFixed(2)+' hrs':'—'}</td><td>${r.checked_in_at?(r.checked_out_at?'Complete':'Still at school'):'—'}</td><td></td></tr>`).join('');
+  const w=window.open('','_blank');if(!w){toast('Allow pop-ups to print the attendance register.');return;}
+  w.document.write(`<!doctype html><html><head><title>Staff Attendance Register</title><style>@page{size:A4 portrait;margin:14mm}body{font:12px Arial;color:#111}h1,h2,p{text-align:center;margin:5px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #555;padding:8px;text-align:left}th{background:#eee}.sign{margin-top:38px;display:flex;justify-content:space-between}</style></head><body><h1>${esc(db.settings.school||activeSchool?.name||'School')}</h1><h2>DAILY STAFF ATTENDANCE REGISTER</h2><p>Date: ${date}</p><table><thead><tr><th>No.</th><th>Staff account</th><th>Check-in</th><th>Check-out</th><th>Hours</th><th>Status</th><th>Signature</th></tr></thead><tbody>${body||'<tr><td colspan="7">No attendance records found.</td></tr>'}</tbody></table><div class="sign"><span>Prepared by: __________________</span><span>Principal: __________________</span></div><script>window.onload=()=>window.print()</script></body></html>`);w.document.close();
+}
+async function StaffAttendance(){
+  const content=document.getElementById('content');if(!content)return;
+  if(!activeSchool?.id||!cloudUser?.id){content.innerHTML='<div class="card"><h2>Staff attendance</h2><p>Please sign in to your school account to record attendance.</p></div>';return;}
+  content.innerHTML='<div class="card">Loading your staff attendance…</div>';
+  await jengaStaffSyncQueue();
+  const today=jengaStaffToday();let mine=null,records=[],loadError='';
+  if(navigator.onLine&&cloud){
+    const own=await cloud.from('school_staff_attendance').select('*').eq('school_id',activeSchool.id).eq('user_id',cloudUser.id).eq('work_date',today).maybeSingle();
+    if(own.error)loadError=own.error.message;else mine=own.data;
+    if(jengaStaffAdmin()){
+      const all=await cloud.from('school_staff_attendance').select('*').eq('school_id',activeSchool.id).eq('work_date',today).order('checked_in_at',{ascending:true});
+      if(all.error)loadError=all.error.message;else records=all.data||[];
+    }
+  }
+  const queued=jengaStaffQueueRead().filter(x=>jengaStaffDateFor(x.eventAt)===today);
+  if(queued.length){mine=mine||{};for(const x of queued){if(x.kind==='in')mine.checked_in_at=x.eventAt;if(x.kind==='out')mine.checked_out_at=x.eventAt;}}
+  window.__jengaStaffToday=mine;window.__jengaStaffRegisterRows=records;
+  const checkedIn=!!mine?.checked_in_at,checkedOut=!!mine?.checked_out_at;
+  const arrival=db.settings.staffReportingTime||'08:00',closing=db.settings.staffClosingTime||'16:00';
+  const late=checkedIn&&new Date(mine.checked_in_at).toLocaleTimeString('en-GB',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit'})>arrival;
+  const status=!checkedIn?'Not checked in':checkedOut?'Checked out':late?'Present · Late':'Present · On duty';
+  const pending=queued.length;
+  let adminHtml='';
+  if(jengaStaffAdmin()){
+    const total=records.length,present=records.filter(x=>x.checked_in_at).length,finished=records.filter(x=>x.checked_out_at).length;
+    adminHtml=`<div class="grid"><div class="card stat"><h3>Checked in</h3><div class="num">${present}</div></div><div class="card stat"><h3>Checked out</h3><div class="num">${finished}</div></div><div class="card stat"><h3>Still on duty</h3><div class="num">${Math.max(0,present-finished)}</div></div><div class="card stat"><h3>Staff records</h3><div class="num">${total}</div></div></div><div class="card"><div class="toolbar"><h3 style="margin-right:auto">Today's staff register</h3><button class="light" onclick="jengaStaffPrintRegister()">Print A4 register</button></div><div class="tablewrap"><table class="table"><thead><tr><th>Staff account</th><th>Check-in</th><th>Check-out</th><th>Time on site</th><th>Status</th></tr></thead><tbody>${records.map(r=>`<tr><td><code>${esc(String(r.user_id).slice(0,8))}…</code></td><td>${jengaStaffTime(r.checked_in_at)}</td><td>${jengaStaffTime(r.checked_out_at)}</td><td>${r.checked_in_at&&r.checked_out_at?((new Date(r.checked_out_at)-new Date(r.checked_in_at))/3600000).toFixed(2)+' hrs':'—'}</td><td>${r.checked_out_at?'<span class="badge bright">Checked out</span>':r.checked_in_at?'<span class="badge">On duty</span>':'—'}</td></tr>`).join('')||'<tr><td colspan="5">No staff check-ins recorded today.</td></tr>'}</tbody></table></div></div><div class="card"><h3>School reporting times</h3><p class="small">Set the expected arrival and departure times used to identify late arrivals. These settings do not prevent a teacher from checking in.</p><div class="formgrid"><div class="field"><label for="staffArrivalTime">Expected morning arrival</label><input id="staffArrivalTime" type="time" value="${esc(arrival)}"></div><div class="field"><label for="staffDepartureTime">Expected end of day</label><input id="staffDepartureTime" type="time" value="${esc(closing)}"></div></div><div class="toolbar"><button onclick="jengaStaffSaveTimes()">Save school times</button></div></div>`;
+  }
+  content.innerHTML=`<div class="pagehero"><div><h2>🕘 Daily Staff Check-in &amp; Check-out</h2><p>${esc(activeSchool.name||db.settings.school||'School')} · ${today} · Kenya time</p></div><span class="badge ${checkedOut?'bright':checkedIn?'':'danger'}">${esc(status)}</span></div>
+  <div class="grid"><div class="card stat"><h3>Morning check-in</h3><div class="num" style="font-size:25px">${jengaStaffTime(mine?.checked_in_at)}</div><p class="small">Expected by ${esc(arrival)}</p></div><div class="card stat"><h3>Afternoon check-out</h3><div class="num" style="font-size:25px">${jengaStaffTime(mine?.checked_out_at)}</div><p class="small">Expected around ${esc(closing)}</p></div><div class="card stat"><h3>Time at school</h3><div class="num" style="font-size:25px">${checkedIn&&checkedOut?((new Date(mine.checked_out_at)-new Date(mine.checked_in_at))/3600000).toFixed(2)+' hrs':checkedIn?'On duty':'—'}</div><p class="small">Calculated from recorded times</p></div></div>
+  <div class="card"><h3>Your attendance for today</h3><p>Logging into JengaEdu does not automatically mark you present. Record your arrival and departure using the buttons below.</p><div class="toolbar"><button ${checkedIn?'disabled':''} onclick="jengaStaffClock('in')">☀️ Check in for the day</button><button class="secondary" ${!checkedIn||checkedOut?'disabled':''} onclick="jengaStaffClock('out')">🌇 Check out after school</button><button class="light" onclick="StaffAttendance()">↻ Refresh</button></div><p class="small">${pending?`<span class="badge">${pending} offline action(s) waiting to sync</span> `:''}${loadError?`Attendance records could not fully load: ${esc(loadError)}. `:''}${navigator.onLine?'Online':'Offline'} · Your pending attendance actions are stored on this device until internet returns.</p></div>
+  ${adminHtml}<div class="card"><h3>Attendance safeguards</h3><ul><li>One morning check-in and one afternoon check-out per school day.</li><li>Check-out is unavailable until a check-in has been recorded.</li><li>Offline actions retain the time recorded on the device and are labelled as offline when synchronised.</li><li>Attendance corrections must be handled by the school through an authorised process; teachers cannot edit recorded times here.</li></ul></div>`;
+}
+window.addEventListener('online',()=>{jengaStaffSyncQueue().then(()=>{if(currentPage==='StaffAttendance')StaffAttendance();});});

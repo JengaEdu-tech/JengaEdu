@@ -145,6 +145,7 @@
         <button data-page="Alumni" onclick="show('Alumni')">🎓 Alumni</button>
         <button data-page="Teachers" onclick="show('Teachers')">👩‍🏫 Teachers</button>
         <button data-page="StaffManagement" onclick="show('StaffManagement')" id="staffManagementNav" style="display:none">📨 Staff Management</button>
+        <button data-page="StaffAttendance" onclick="show('StaffAttendance')">🕘 Staff Check-in / Check-out</button>
       </div>
 
       <div class="sectiontag">Academic</div>
@@ -259,7 +260,7 @@
   </div>
   <div id="toast" class="toast"></div>
 
-  <script src="app.js?v=20261226-v10-transport-payments"></script>
+  <script src="app.js?v=20261226-staff-clock-v1"></script>
   <script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Offline cache unavailable",e)));}</script>
   <script>
     function jengaMobileNavigate(page, button) {
