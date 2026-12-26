@@ -1177,18 +1177,18 @@ async function ParentPortalPublishing(){
 }
 async function publishSingleFeeStatement(learnerId){
  if(!activeSchool?.id||!cloudUser)return toast("Sign in to the school workspace first");
- if(!cloudReady||!cloud)return toast("Supabase connection is not ready");
  const learner=(db.learners||[]).find(l=>String(l.id)===String(learnerId));
  if(!learner)return toast("Learner record was not found");
  try{
-  const html=feeStatementHTML(learner.id);if(!html)return toast("The fee statement could not be generated");
+  const html=feeStatementHTML(learner.id);if(!html)return toast("Fee statement could not be generated");
   const {data:existing,error:readError}=await cloud.from("parent_portal_publications").select("id").eq("school_id",activeSchool.id).eq("learner_id",String(learner.id)).eq("publication_type","fee_statement").order("created_at",{ascending:false}).limit(1);
   if(readError)throw readError;
   const now=new Date().toISOString();
   const payload={school_id:activeSchool.id,learner_id:String(learner.id),publication_type:"fee_statement",title:`Fee Statement — ${learner.name} (${learner.adm||"No admission number"})`,summary:`Official fee statement for ${learner.name}, ${learner.class||""}, ${db.settings.term} ${db.settings.year}.`,document_html:html,content:{text:`Fee statement for ${learner.name}`,term:db.settings.term,year:db.settings.year},is_published:true,published_at:now,unpublished_at:null,updated_at:now,updated_by:cloudUser.id,created_by:cloudUser.id};
   const result=existing?.length?await cloud.from("parent_portal_publications").update(payload).eq("id",existing[0].id).eq("school_id",activeSchool.id):await cloud.from("parent_portal_publications").insert(payload);
-  if(result.error)throw result.error;toast(`Fee statement published for ${learner.name}.`);
- }catch(e){console.error("Single fee statement publication failed",e);toast("Could not publish statement: "+(e.message||"Unknown error"));}
+  if(result.error)throw result.error;
+  toast(`Fee statement published for ${learner.name}.`);
+ }catch(e){console.error("Single fee statement publication failed",e);toast("Could not publish fee statement: "+(e.message||"Unknown error"));}
 }
 async function publishAllFeeStatements(){
  if(!activeSchool?.id||!cloudUser)return toast("Sign in to the school workspace first");
@@ -1208,7 +1208,7 @@ async function publishAllFeeStatements(){
    if(result.error)throw result.error;published++;
   }catch(e){console.error("Fee statement publication failed",learner?.adm,e);failed++;}
  }
- toast(`Published ${published} of ${learners.length} fee statements${failed?`; ${failed} failed`:""}.`);Fees();
+ toast(`Published ${published} of ${learners.length} fee statements${failed?`; ${failed} failed`:""}.`);ParentPortalPublishing();
 }
 async function publishOfficialFeeStructure(){
  if(!activeSchool?.id||!cloudUser)return toast("Sign in to the school workspace first");
@@ -2708,17 +2708,17 @@ function Fees(){
   const ls=feeLearnersFor({section:sec,className:cls});
   const rows=ls.map((l,i)=>{
     const ps=feePeriodPaymentsForLearner(l.id),paid=ps.reduce((a,b)=>a+Number(b.amount||0),0),due=feeFor(l.class),bal=Math.max(due-paid,0),last=ps.slice().sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
-    return `<tr><td>${i+1}</td><td>${esc(l.adm)}</td><td><b>${esc(l.name)}</b></td><td>${esc(l.class)}</td><td>KSh ${due.toLocaleString()}</td><td>KSh ${paid.toLocaleString()}</td><td>KSh ${bal.toLocaleString()}</td><td><span class="fee-status ${feeStatus(due,paid).toLowerCase().replace(/ /g,'-')}">${feeStatus(due,paid)}</span></td><td>${last?new Date(last.date).toLocaleDateString():"—"}</td><td>${last?esc(last.receipt||last.method||"—"):"—"}</td><td class="no-print"><button onclick="paymentForm('${l.id}')">Record</button> <button class="light" onclick="managePayments('${l.id}')">History</button> <button class="success" title="Publish this learner’s fee statement to the parents portal" onclick="publishSingleFeeStatement('${l.id}')">📢 Publish to Parent</button></td></tr>`;
+    return `<tr><td>${i+1}</td><td>${esc(l.adm)}</td><td><b>${esc(l.name)}</b></td><td>${esc(l.class)}</td><td>KSh ${due.toLocaleString()}</td><td>KSh ${paid.toLocaleString()}</td><td>KSh ${bal.toLocaleString()}</td><td><span class="fee-status ${feeStatus(due,paid).toLowerCase().replace(/ /g,'-')}">${feeStatus(due,paid)}</span></td><td>${last?new Date(last.date).toLocaleDateString():"—"}</td><td>${last?esc(last.receipt||last.method||"—"):"—"}</td><td class="no-print"><button onclick="paymentForm('${l.id}')">Record</button> <button class="light" onclick="managePayments('${l.id}')">History</button> <button class="success" onclick="publishSingleFeeStatement('${l.id}')">Publish to Parent</button></td></tr>`;
   }).join("");
   const filterOptions=`<option value="All">All sections</option><option value="ECDE">ECDE</option><option value="Primary">Primary</option><option value="Junior">Junior</option><option value="Senior Secondary">Senior Secondary</option>`;
   const classOptions=`<option value="All">All classes</option>${classes.map(c=>`<option value="${esc(c)}" ${c===cls?"selected":""}>${esc(c)}</option>`).join("")}`;
   document.getElementById("content").innerHTML=`<div class="card fees-page">
     <div class="pagehero"><div><h2>💰 Fees Management</h2><p>Record payments quickly and keep ECDE, Primary, Junior and Senior Secondary totals separate for ${esc(db.settings.term)}, ${esc(db.settings.year)}.</p></div><span class="badge bright">Term-aware • Shared records</span></div>
-    <div class="card no-print" style="margin:14px 0;border:2px solid #16834a;background:linear-gradient(120deg,#effaf3,#ffffff);padding:18px;border-radius:14px">
-      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between">
-        <div style="min-width:220px;flex:1"><div style="font-weight:800;font-size:1.08rem;color:#126638">📢 PARENTS PORTAL — FEE STATEMENTS</div><p class="small" style="margin:6px 0 0">Publish official fee statements from this Fees section. Parents can view, download and print the latest statement for their learner.</p></div>
-        <div class="toolbar" style="margin:0"><button class="success" style="font-weight:800;padding:12px 18px" onclick="publishAllFeeStatements()">📢 PUBLISH ALL LEARNERS’ FEE STATEMENTS</button><button class="light" onclick="publishOfficialFeeStructure()">Publish Fee Structure</button></div>
-      </div>
+    <div id="feesParentPublishingPanel" style="display:block!important;visibility:visible!important;opacity:1!important;margin:16px 0;padding:18px;border:3px solid #16834a;background:#effaf3;border-radius:14px;position:relative;z-index:2">
+      <h3 style="margin:0 0 8px;color:#126638;font-size:1.15rem">📢 PARENTS PORTAL — FEE STATEMENTS</h3>
+      <p style="margin:0 0 12px">Publish learners’ recorded fees and updated fee statements directly to the Parents Results Portal. Parents can view, download and print the statement.</p>
+      <button type="button" class="success" style="display:inline-block!important;visibility:visible!important;font-weight:800;padding:12px 18px;margin:4px" onclick="publishAllFeeStatements()">📢 PUBLISH ALL LEARNERS’ FEE STATEMENTS</button>
+      <button type="button" class="light" style="display:inline-block!important;visibility:visible!important;padding:12px 18px;margin:4px" onclick="publishOfficialFeeStructure()">Publish Fee Structure</button>
     </div>
     <div class="grid fee-summary-grid">${sectionTotalsCard("ECDE")}${sectionTotalsCard("Primary")}${sectionTotalsCard("Junior")}${sectionTotalsCard("Senior Secondary")}<div class="kpi fee-kpi"><b>All School</b><br><span>${db.learners.filter(l=>l.status!=="Archived").length} active learners</span><div>Payable: <b>KSh ${feeSummaryForLearners(db.learners.filter(l=>l.status!=="Archived")).due.toLocaleString()}</b></div><div>Paid: <b>KSh ${feeSummaryForLearners(db.learners.filter(l=>l.status!=="Archived")).paid.toLocaleString()}</b></div><div>Balance: <b>KSh ${feeSummaryForLearners(db.learners.filter(l=>l.status!=="Archived")).balance.toLocaleString()}</b></div></div></div>
     <div class="formgrid no-print" style="margin-top:15px"><div class="field"><label>Section</label><select id="feeSection" onchange="Fees()">${filterOptions}</select></div><div class="field"><label>Class</label><select id="feeClass" onchange="Fees()">${classOptions}</select></div><div class="field"><label>Quick search</label><input id="feeSearch" placeholder="Search learner or admission" oninput="filterFeeTable()"></div></div>
