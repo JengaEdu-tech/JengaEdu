@@ -7,6 +7,7 @@ create table if not exists public.school_trips (
   id uuid primary key default gen_random_uuid(),
   school_id uuid not null references public.schools(id) on delete cascade,
   title text not null check (char_length(title) between 3 and 160),
+  school_section text not null default 'Whole School',
   description text not null default '',
   destination text not null,
   places_to_visit text[] not null default '{}',
@@ -36,6 +37,7 @@ create table if not exists public.school_trips (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.school_trips add column if not exists school_section text not null default 'Whole School';
 create index if not exists school_trips_school_status_idx on public.school_trips(school_id,status,departure_at);
 alter table public.school_trips enable row level security;
 drop policy if exists school_trips_staff_manage on public.school_trips;
