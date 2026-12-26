@@ -1,0 +1,81 @@
+/* JengaEdu V10 — premium, low-risk visual refinement.
+   Additive overrides only: existing page layouts and module-specific styling remain intact. */
+:root {
+  --j10-ink: #17233f;
+  --j10-muted: #66738b;
+  --j10-line: #e5eaf3;
+  --j10-surface: #f6f8fc;
+  --j10-navy: #101d49;
+  --j10-blue: #315fe8;
+  --j10-shadow: 0 12px 34px rgba(21, 39, 79, .075);
+}
+html { scroll-behavior: smooth; }
+body { color: var(--j10-ink); }
+#content { min-width: 0; }
+.main { background: linear-gradient(180deg, #f8faff 0%, #f5f7fc 100%); }
+.top {
+  border-bottom: 1px solid var(--j10-line);
+  background: rgba(255,255,255,.94);
+  backdrop-filter: blur(14px);
+}
+.top h1, .pagehero h2, #content h2, #content h3 {
+  letter-spacing: -.018em;
+}
+#content .card {
+  border: 1px solid var(--j10-line);
+  border-radius: 17px;
+  box-shadow: var(--j10-shadow);
+  transition: box-shadow .18s ease, transform .18s ease;
+}
+#content .card:hover { box-shadow: 0 16px 38px rgba(21,39,79,.095); }
+#content .pagehero {
+  border: 1px solid #dce5f5;
+  border-left: 5px solid var(--j10-blue);
+  border-radius: 17px;
+  background: linear-gradient(112deg,#fff 0%,#f0f5ff 62%,#f4f1ff 100%);
+  box-shadow: 0 8px 24px rgba(33,61,120,.045);
+}
+#content input, #content select, #content textarea,
+.login input, .modal input, .modal select, .modal textarea {
+  border-color: #d8e0ed;
+  border-radius: 10px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+#content input:focus, #content select:focus, #content textarea:focus,
+.login input:focus, .modal input:focus, .modal select:focus, .modal textarea:focus {
+  border-color: #6b8df0;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(49,95,232,.12);
+}
+#content button, .modal button {
+  border-radius: 10px;
+  transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+}
+#content button:hover, .modal button:hover { filter: brightness(1.025); }
+#content button:focus-visible, .modal button:focus-visible,
+.sidebar button:focus-visible, .jenga-mobile-dock button:focus-visible {
+  outline: 3px solid #9bb5ff;
+  outline-offset: 2px;
+}
+#content .tablewrap { border: 1px solid var(--j10-line); }
+#content .table th { background: #f1f5fc; color: #465574; }
+#content .table tbody tr:nth-child(even) { background: #fbfcff; }
+#content .table tbody tr:hover { background: #eff5ff; }
+.sidebar { box-shadow: 8px 0 28px rgba(10,24,61,.09); }
+.jd-sidebar-profile { border-color: rgba(255,255,255,.14); }
+.app-footer { color: #748099; }
+/* Do not animate for users who request reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+@media (max-width: 760px) {
+  .main { padding-left: 14px !important; padding-right: 14px !important; }
+  #content .pagehero { padding: 15px; }
+  #content .card { border-radius: 14px; }
+  #content .toolbar { gap: 7px; }
+  #content .toolbar button { min-height: 40px; }
+}
+@media print {
+  .main { background: #fff !important; }
+  #content .card { box-shadow: none !important; }
+}

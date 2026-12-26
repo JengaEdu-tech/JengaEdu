@@ -1,9 +1,9 @@
 /* JengaEdu offline shell. User data is stored separately in IndexedDB/localStorage. */
-const CACHE_NAME = 'jengaedu-shell-v9';
+const CACHE_NAME = 'jengaedu-shell-v10.1';
 const APP_SHELL = [
   './', './index.html', './workspace.html', './app.js', './style.css',
   './phase2-dashboard.css', './phase3-modules.css', './phase4-controls.css',
-  './accessibility-theme.css', './jengaedu-sidebar-refresh.css',
+  './accessibility-theme.css', './jengaedu-v10-premium.css', './jengaedu-sidebar-refresh.css',
   './jengaedu-visual-refresh.css', './jengaedu-theme-engine.css',
   './jengaedu-v6.css', './jengaedu-v7.css', './sponsor-ticker.css', './sponsor-ticker.js',
   './manifest.webmanifest'

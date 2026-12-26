@@ -1,0 +1,3 @@
+JengaEdu V10.1 — Transport, Trips & Parent Payments
+Date: 26 December 2026
+Base: JengaEdu V10 reliability and premium design release

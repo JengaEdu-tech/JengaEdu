@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="jengaedu-theme-engine.css?v=20261214-theme-hotfix-2">
   <link rel="stylesheet" href="jengaedu-v6.css?v=20261215-v6-accessibility">
   <link rel="stylesheet" href="jengaedu-v7.css?v=20261224-competition">
-  <link rel="stylesheet" href="jengaedu-mobile-dashboard-fix.css?v=20261224-mobile-repair">
+  <link rel="stylesheet" href="jengaedu-v10-premium.css?v=20261226-v10-premium">
 </head>
 <body>
   <!-- ================= LOGIN ================= -->
@@ -140,6 +140,7 @@
       <div class="nav">
         <button data-page="Dashboard" onclick="show('Dashboard')">🏠 Dashboard</button>
         <button data-page="SchoolPortal" onclick="show('SchoolPortal')">🎓 Parent &amp; Learner Portal</button>
+        <button data-page="TransportManagement" onclick="show('TransportManagement')">🚌 Transport &amp; Trips</button>
         <button data-page="Learners" onclick="show('Learners')">👨‍🎓 Learners</button>
         <button data-page="Alumni" onclick="show('Alumni')">🎓 Alumni</button>
         <button data-page="Teachers" onclick="show('Teachers')">👩‍🏫 Teachers</button>
@@ -258,7 +259,7 @@
   </div>
   <div id="toast" class="toast"></div>
 
-  <script src="app.js?v=20261224-v7-competition"></script>
+  <script src="app.js?v=20261226-v10-transport-payments"></script>
   <script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Offline cache unavailable",e)));}</script>
   <script>
     function jengaMobileNavigate(page, button) {

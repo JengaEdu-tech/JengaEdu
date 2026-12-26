@@ -1,5 +1,17 @@
 # JengaEdu School Management System
 
+## JengaEdu V10.0.0 (26 December 2026)
+
+V10 is a reliability-first, additive premium release. It preserves the existing Supabase project configuration, authentication flow, school workspace and existing data model. It adds a local release gate, responsive premium workspace refinements, corrected stale asset references and a V10 offline-shell cache. No new SQL migration is required for this release. See [`JENGAEDU-V10-RELEASE-NOTES.md`](JENGAEDU-V10-RELEASE-NOTES.md) for deployment, rollback and production acceptance instructions.
+
+Run the release gate from the project root with:
+
+```bash
+node tools/validate-release.cjs
+```
+
+A successful local release check is not proof of live deployment, live Supabase access, production security, payment delivery or 100,000-school capacity.
+
 Modern, colourful browser-based school management system for Kenyan schools.
 
 ## JengaEdu V8 release (24 December 2026)
