@@ -47,7 +47,7 @@ test('all local references in HTML pages resolve to files', () => {
     let match;
     while ((match = re.exec(html))) {
       const ref = match[2].split(/[?#]/)[0];
-      if (!ref || ref.includes('${') || /^(?:https?:|mailto:|tel:|data:|#|javascript:)/i.test(ref)) continue;
+      if (!ref || ref.includes('${') || ref.includes('+safe(') || /^(?:https?:|mailto:|tel:|data:|#|javascript:)/i.test(ref)) continue;
       const resolved = path.resolve(path.dirname(file), ref);
       if (!resolved.startsWith(root + path.sep) && resolved !== root) continue;
       if (!fs.existsSync(resolved)) missing.push(`${path.relative(root,file)} -> ${ref}`);
