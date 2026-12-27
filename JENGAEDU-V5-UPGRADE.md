@@ -99,7 +99,7 @@ Deploy the repository root using the existing GitHub Pages workflow. The school 
 
 ## First-run configuration
 
-1. Sign in as a school administrator or headteacher.
+1. Sign in as a school administrator or Principal.
 2. If the account belongs to multiple schools, use **Switch school workspace** to select the intended school.
 3. Open Timetables → **Rooms & availability**.
 4. Add rooms one per line: `Room name,capacity,type`.

@@ -4,7 +4,7 @@
 - Lookup uses the selected active school, learner admission number and learner full name.
 - The public results function continues to return only assessments explicitly published to parents.
 - Portal reports carry the `e-jengaeduportal` provenance watermark and portal-download footer.
-- The report payload now includes the school logo, learner photo, teacher/headteacher signature images and displayed signatory names where those are configured.
+- The report payload now includes the school logo, learner photo, teacher/Principal signature images and displayed signatory names where those are configured.
 - Existing school records and stored parent phone numbers are not modified.
 
 ## Deployment

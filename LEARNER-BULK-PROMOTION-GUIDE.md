@@ -4,7 +4,7 @@
 - A **Bulk Promote Learners** action in Learner Register.
 - Promotion review by source class, destination class and academic year.
 - A learner-by-learner selection list; repeaters can be retained in their current class.
-- Final approval restricted to the school administrator, headteacher or deputy headteacher.
+- Final approval restricted to the school administrator, Principal or deputy Principal.
 - Grade 9 → Grade 10 is blocked because Grade 10 placement/admission is a separate process.
 - Grade 12 is excluded from this promotion workflow.
 - Existing learner identity and admission details, stream, photos, marks, attendance, fee records and reports are not deleted or recreated; the learner's class is updated.
@@ -21,7 +21,7 @@
 6. Wait for GitHub Pages to finish deploying, then refresh JengaEdu. If the old interface remains, clear the browser cache or open the site in a private tab.
 
 ## Using the feature
-1. Sign in to the correct school workspace using an authorised school administrator, headteacher or deputy-headteacher account.
+1. Sign in to the correct school workspace using an authorised school administrator, Principal or deputy-Principal account.
 2. Open **Learner Management → Learner Register**.
 3. Select **Bulk Promote Learners**.
 4. Choose the source class, target class, current academic year and next academic year.

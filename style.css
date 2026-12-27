@@ -1836,3 +1836,10 @@ body{font-size:16px;line-height:1.5}.pagehero h2{font-size:clamp(24px,2.4vw,31px
 
 /* Sports achievement certificate issuing form */
 .sports-cert-form .eyebrow{color:#a47a2d;font-weight:800;letter-spacing:2px}.sports-cert-form h2{color:#183552;margin:.35rem 0}.sports-cert-form .small{color:#64748b;line-height:1.55}.sports-cert-form .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.sports-cert-form .toolbar button{min-height:42px}
+
+/* JengaEdu document identity sizing: balanced school logos and signatures */
+.schoolhead img,.masthead img.logo,.ranking-school-logo,.settings-logo-preview{max-width:76px;max-height:76px;width:auto;height:auto;object-fit:contain}
+.a4-document .school-logo,.a4-document .logo,.report .school-logo{max-width:72px;max-height:72px;width:auto;height:auto;object-fit:contain}
+.a4-document .signature-image,.a4-document .signatures img,.report .signature img,.jenga-print-signatures img{max-width:112px;max-height:48px;width:auto;height:auto;object-fit:contain;display:inline-block}
+.signature-settings img{max-width:112px;max-height:48px;object-fit:contain}
+@media print{.a4-document img.signature-image,.a4-document .signatures img,.jenga-print-signatures img{max-width:34mm;max-height:14mm;object-fit:contain}}

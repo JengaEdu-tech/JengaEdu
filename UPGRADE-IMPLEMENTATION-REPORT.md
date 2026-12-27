@@ -11,7 +11,7 @@ Source: `JengaEdu-A4-Parent-Notifications-Fixed.zip`
 - Reworked the PDF export stage's certificate-specific CSS so the export no longer replaces the certificate's image sizing and layout with the older generic certificate rules.
 - Kept A4 portrait jsPDF output, embedded colour preservation, image loading waits, table row break avoidance, and print-window fallback.
 - Added a formal A4 leaving-certificate style with navy/royal-blue, gold and green accents, decorative double border, contained school/crest images, and a two-column signature/stamp area.
-- Added optional school-logo URL, headteacher name and signatory designation fields to School Settings; certificate academic detail is taken from the latest recorded assessment when available. The Kenya Coat of Arms is now shown only when the school explicitly confirms written authorization; an authorized high-resolution image URL can be configured separately.
+- Added optional school-logo URL, Principal name and signatory designation fields to School Settings; certificate academic detail is taken from the latest recorded assessment when available. The Kenya Coat of Arms is now shown only when the school explicitly confirms written authorization; an authorized high-resolution image URL can be configured separately.
 
 ### Leaving certificate
 - Learner admission date is now an explicit learner-record field. New learner records default to the current date; staff can amend the date in the learner record.
@@ -79,7 +79,7 @@ No Supabase credentials or live test tenant were supplied. Chromium browser auto
 - Added `supabase/functions/send-parent-document`, which validates the staff session and active assigned staff role, re-reads the learner contact and consent from the authenticated school record, checks the PDF signature and size, sends via Resend, and writes the provider result to the notification delivery log.
 
 ### Staff access and certificate issuance
-- Added `school_staff_roles` with admin, headteacher, teacher and bursar roles, and role-gated RLS policies for the existing shared school row.
+- Added `school_staff_roles` with admin, Principal, teacher and bursar roles, and role-gated RLS policies for the existing shared school row.
 - Added a normalized `certificate_issues` register with a database unique constraint on certificate number.
 - Added `issue_leaving_certificate(jsonb)`, a server-side atomic issuance operation that inserts the normalized issue record and appends the certificate payload to the shared school state in one transaction. Cloud issuance now waits for that RPC to succeed before calling the certificate issued.
 - Important: the shared school data remains one JSONB row. Role-gated RLS blocks unassigned users, but it cannot restrict teacher/bursar access to individual fields inside the JSON document. Full least-privilege separation requires a future normalized-data migration. Do not treat this as complete role-specific data isolation.

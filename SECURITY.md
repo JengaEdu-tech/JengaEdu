@@ -23,6 +23,6 @@ values ('00000000-0000-0000-0000-000000000000', 'admin', true)
 on conflict (user_id) do update set role=excluded.role, active=true;
 ```
 
-Allowed roles are `admin`, `headteacher`, `teacher`, and `bursar`. The migration restricts shared-state access to active assigned staff and restricts certificate issuance to administrators/headteachers. It also adds a database-unique certificate register and an atomic issuance RPC.
+Allowed roles are `admin`, `Principal`, `teacher`, and `bursar`. The migration restricts shared-state access to active assigned staff and restricts certificate issuance to administrators/Principals. It also adds a database-unique certificate register and an atomic issuance RPC.
 
 **Important architecture limitation:** the existing app stores most school records in one shared JSONB row. Role-gated access is an improvement over “all authenticated users”, but it cannot provide per-field or per-learner isolation (for example, a teacher who can update marks can still technically submit changes to other JSON fields). Do not describe this as complete least-privilege authorization. A later normalized-table migration is required before strict teacher-versus-bursar data separation can be guaranteed. Assign roles and test with separate accounts before production rollout.

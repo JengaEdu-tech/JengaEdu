@@ -33,7 +33,7 @@ on conflict (user_id) do update
 set role = excluded.role, active = true;
 ```
 
-Create each additional staff member under **Authentication → Users**, then assign exactly one appropriate role (`headteacher`, `teacher`, or `bursar`) using the same SQL pattern. Do not give staff admin access unless authorised.
+Create each additional staff member under **Authentication → Users**, then assign exactly one appropriate role (`Principal`, `teacher`, or `bursar`) using the same SQL pattern. Do not give staff admin access unless authorised.
 
 ## 5. Deploy the website
 Upload the updated project files to the root of your GitHub repository (especially `index.html`, `app.js`, and `style.css`). Commit the changes and wait for GitHub Pages to finish deploying. Open the deployed website and sign in using the administrator email/password created in Supabase.

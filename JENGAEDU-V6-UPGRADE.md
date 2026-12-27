@@ -71,7 +71,7 @@ See `SECURITY.md`, `SUPABASE-SETUP.md`, `ROLES-AND-INVITATIONS-SETUP.md`, and th
 
 - [ ] Existing administrator can sign in and reach the dashboard.
 - [ ] Existing school selection/switching shows only the selected school's records.
-- [ ] Teacher, headteacher, bursar and platform-admin accounts see only the actions intended for their role.
+- [ ] Teacher, Principal, bursar and platform-admin accounts see only the actions intended for their role.
 - [ ] Create, edit, refresh and reopen a test learner, teacher, attendance record, mark, fee payment and certificate.
 - [ ] Verify report forms, class rankings, fee statements and certificates in print preview and Save as PDF.
 - [ ] Generate timetables for ECDE, Primary, Junior and Senior Secondary; test cross-section teacher conflicts, rooms, learner groups, locks, editing and regeneration.
