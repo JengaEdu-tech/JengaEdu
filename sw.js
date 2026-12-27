@@ -1,5 +1,5 @@
 /* JengaEdu offline shell. User data is stored separately in IndexedDB/localStorage. */
-const CACHE_NAME = 'jengaedu-shell-v11.0';
+const CACHE_NAME = 'jengaedu-shell-v10-v12.0';
 const APP_SHELL = [
   './', './index.html', './workspace.html', './app.js', './style.css',
   './phase2-dashboard.css', './phase3-modules.css', './phase4-controls.css',
@@ -41,15 +41,17 @@ self.addEventListener('fetch', event => {
     })());
     return;
   }
+  // Network-first for same-origin application assets: deploys become visible
+  // promptly while the last known-good asset remains available offline.
   event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
+    const cache = await caches.open(CACHE_NAME);
     try {
-      const fresh = await fetch(request);
-      if (fresh.ok) { const cache = await caches.open(CACHE_NAME); cache.put(request, fresh.clone()); }
-      return fresh;
+      const fresh = await fetch(request, {cache:'no-store'});
+      if (fresh.ok) { await cache.put(request, fresh.clone()); return fresh; }
+      const cached = await caches.match(request);
+      return cached || fresh;
     } catch (_) {
-      return new Response('This resource is not available offline.', {status:503, headers:{'Content-Type':'text/plain'}});
+      return (await caches.match(request)) || new Response('This resource is not available offline.', {status:503, headers:{'Content-Type':'text/plain'}});
     }
   })());
 });
