@@ -27,20 +27,15 @@ let cloudConfigFingerprint="";
 function cloneDb(x){try{return JSON.parse(JSON.stringify(x))}catch(e){return x}}
 function sameJson(a,b){try{return JSON.stringify(a)===JSON.stringify(b)}catch(e){return a===b}}
 function getCloudConfig(){
-  // Connection credentials are centrally managed. Ignore stale or malformed
-  // browser values so an old local setting cannot disable the platform login.
+  try{
+    const saved=JSON.parse(localStorage.getItem(CLOUD_KEY)||"null");
+    if(saved?.url&&saved?.anonKey)return saved;
+  }catch(e){}
   return DEFAULT_SUPABASE_CONFIG;
 }
-function cloudConfigured(){
-  const c=getCloudConfig();
-  return !!(c?.url&&/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(c.url)&&typeof c.anonKey==="string"&&c.anonKey.length>20);
-}
+function cloudConfigured(){const c=getCloudConfig();return !!(c?.url&&c?.anonKey&&c.url.startsWith("http"))}
 function initCloud(){
-  if(!cloudConfigured())return false;
-  if(!window.supabase?.createClient){
-    console.error("Supabase JS client library did not load.");
-    return false;
-  }
+  if(!cloudConfigured()||!window.supabase)return false;
   const c=getCloudConfig(),fingerprint=String(c.url)+"|"+String(c.anonKey);
   if(cloud&&cloud.auth&&cloudConfigFingerprint===fingerprint)return true;
   try{
@@ -3477,19 +3472,14 @@ function showAudit(){
   openModal(`<h2>Audit Log</h2><p class="small">Tracks recorded changes and activities. New entries ask for the responsible teacher's name and retain the signed-in account where available.</p><div class="tablewrap"><table class="table"><thead><tr><th>Date &amp; time</th><th>Teacher / staff name</th><th>Account</th><th>Action</th></tr></thead><tbody>${rows||'<tr><td colspan="4">No audit entries yet.</td></tr>'}</tbody></table></div>`)
 }
 async function backup(){if(cloudReady)await cloudSave(true);let blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="jengaedu-primary-junior-school-backup.json";a.click();audit("Backup created")}
-// Always restore the creator-managed default connection. This also repairs
-// stale localStorage values left by earlier deployments without touching school data.
-try{localStorage.setItem(CLOUD_KEY,JSON.stringify(DEFAULT_SUPABASE_CONFIG));}catch(e){console.warn("Could not cache Supabase configuration",e);}
 if(cloudConfigured()){
-  const loginMode=document.getElementById("loginMode");
-  if(initCloud()&&cloud?.auth){
-    if(loginMode)loginMode.textContent="Supabase mode — sign in with your Supabase Auth email.";
-    cloud.auth.onAuthStateChange((event,session)=>{
-      if(event==="PASSWORD_RECOVERY") setTimeout(()=>openRecoveryPassword(),0);
-    });
-  }else if(loginMode){
-    loginMode.textContent="Supabase client library did not load. Check your internet connection and reload this page.";
-  }
+  const savedConfig={url:DEFAULT_SUPABASE_CONFIG.url,anonKey:DEFAULT_SUPABASE_CONFIG.anonKey};
+  localStorage.setItem(CLOUD_KEY,JSON.stringify(savedConfig));
+  initCloud();
+  document.getElementById("loginMode").textContent="Supabase mode — sign in with your Supabase Auth email.";
+  cloud.auth.onAuthStateChange((event,session)=>{
+    if(event==="PASSWORD_RECOVERY") setTimeout(()=>openRecoveryPassword(),0);
+  });
 }
 
 
@@ -4146,3 +4136,27 @@ async function StaffAttendance(){const content=document.getElementById('content'
 const queue=jengaStaffQueueRead(),queued=queue.filter(x=>x.staffId===selectedId&&jengaStaffDateFor(x.eventAt)===today);if(queued.length){mine=mine||{};for(const x of queued){if(x.kind==='in')mine.checked_in_at=x.eventAt;if(x.kind==='out')mine.checked_out_at=x.eventAt;}}window.__jengaStaffToday=mine;window.__jengaStaffRegisterRows=records;const checkedIn=!!mine?.checked_in_at,checkedOut=!!mine?.checked_out_at,arrival=db.settings.staffReportingTime||'08:00',closing=db.settings.staffClosingTime||'16:00',late=checkedIn&&new Date(mine.checked_in_at).toLocaleTimeString('en-GB',{timeZone:'Africa/Nairobi',hour:'2-digit',minute:'2-digit'})>arrival,status=!selected?'Select your name':!checkedIn?'Not checked in':checkedOut?'Checked out':late?'Present · Late':'Present · On duty';let adminHtml='';if(jengaStaffAdmin()){const present=records.filter(x=>x.checked_in_at).length,finished=records.filter(x=>x.checked_out_at).length;adminHtml=`<div class="grid"><div class="card stat"><h3>Checked in</h3><div class="num">${present}</div></div><div class="card stat"><h3>Checked out</h3><div class="num">${finished}</div></div><div class="card stat"><h3>Still on duty</h3><div class="num">${Math.max(0,present-finished)}</div></div><div class="card stat"><h3>Teachers registered</h3><div class="num">${teachers.length}</div></div></div><div class="card"><div class="toolbar"><h3 style="margin-right:auto">Today's staff register</h3><button class="light" onclick="jengaStaffPrintRegister()">Print A4 register</button></div><div class="tablewrap"><table class="table"><thead><tr><th>Teacher / staff</th><th>Check-in</th><th>Check-out</th><th>Time on site</th><th>Status</th></tr></thead><tbody>${records.map(r=>`<tr><td>${esc(r.staff_name||'')}</td><td>${jengaStaffTime(r.checked_in_at)}</td><td>${jengaStaffTime(r.checked_out_at)}</td><td>${r.checked_in_at&&r.checked_out_at?((new Date(r.checked_out_at)-new Date(r.checked_in_at))/3600000).toFixed(2)+' hrs':'—'}</td><td>${r.checked_out_at?'<span class="badge bright">Checked out</span>':r.checked_in_at?'<span class="badge">On duty</span>':'—'}</td></tr>`).join('')||'<tr><td colspan="5">No attendance records found.</td></tr>'}</tbody></table></div></div><div class="card"><h3>School reporting times</h3><div class="formgrid"><div class="field"><label for="staffArrivalTime">Expected arrival</label><input id="staffArrivalTime" type="time" value="${esc(arrival)}"></div><div class="field"><label for="staffDepartureTime">Expected departure</label><input id="staffDepartureTime" type="time" value="${esc(closing)}"></div></div><button onclick="jengaStaffSaveTimes()">Save school times</button></div>`;}
 content.innerHTML=`<div class="pagehero"><div><h2>🕘 Staff daily check-in &amp; check-out</h2><p>${esc(activeSchool.name||db.settings.school||'School')} · ${today} · Kenya time</p></div><span class="badge">${esc(status)}</span></div><div class="card"><h3>Select your name from the teacher register</h3><p>Choose your own name before checking in or out. This is separate from signing in to the JengaEdu workspace.</p><div class="field"><label for="staffClockPerson">Teacher name</label><select id="staffClockPerson" onchange="jengaStaffSelectChanged()"><option value="">Select your name</option>${teachers.map(t=>`<option value="${esc(t.id)}" ${selected&&String(selected.id)===String(t.id)?'selected':''}>${esc(t.name)}${t.staff?' — '+esc(t.staff):''}</option>`).join('')}</select></div>${!teachers.length?'<p class="dangertext">No teachers are in the teacher register yet. Ask the administrator to add the staff records first.</p>':''}<div class="toolbar"><button ${!selected||checkedIn?'disabled':''} onclick="jengaStaffClock('in')">☀️ Check in</button><button class="secondary" ${!selected||!checkedIn||checkedOut?'disabled':''} onclick="jengaStaffClock('out')">🌇 Check out</button><button class="light" onclick="StaffAttendance()">↻ Refresh</button>${jengaStaffAdmin()?'<button class="secondary" onclick="jengaStaffSetPin()">🔐 Set / reset teacher PIN</button>':''}</div><p class="small">${selected?`Selected: <b>${esc(selected.name)}</b> · `:''}${queued.length?`${queued.length} offline action(s) waiting to sync · `:''}${loadError?`Database: ${esc(loadError)} · `:''}${navigator.onLine?'Online':'Offline'}. Offline records remain on this device until synchronised.</p></div>${adminHtml}`;}
 window.addEventListener('online',()=>{jengaStaffSyncQueue().then(()=>{if(currentPage==='StaffAttendance')StaffAttendance();});});
+
+
+/* ---------- Teacher Performance mobile interaction compatibility ---------- */
+try {
+  Object.assign(window, {
+    teachingRecordForm,
+    teachingSchemeForm,
+    teachingObservationForm,
+    teachingSupportPlanForm,
+    teachingLearningCheckForm,
+    teachingPrintRegister,
+    teachingReview,
+    teachingPrintRecord,
+    teachingSaveScheme,
+    teachingSaveObservation,
+    teachingSaveSupportPlan,
+    teachingSaveLearningCheck,
+    teachingFilterTables,
+    openModal,
+    closeModal
+  });
+} catch (e) {
+  console.error("Teacher Performance action registration failed:", e);
+}

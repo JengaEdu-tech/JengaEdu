@@ -19,9 +19,7 @@
       Chart.defaults.font.size = 12;
     }
   </script>
-  <!-- Supabase UMD client: primary CDN plus independent fallback. Keep both before app.js. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -263,7 +261,7 @@
   </div>
   <div id="toast" class="toast"></div>
 
-  <script src="app.js?v=20261227-supabase-cdn-fallback-v2"></script>
+  <script src="app.js?v=20261227-teacher-click-fix-v1"></script>
   <script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Offline cache unavailable",e)));}</script>
   <script>
     function jengaMobileNavigate(page, button) {
