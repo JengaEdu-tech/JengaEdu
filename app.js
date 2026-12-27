@@ -180,7 +180,7 @@ function mergeSharedData(server,local,base){
   if(!server)return cloneDb(local);
   if(!base)return cloneDb(local);
   const result=cloneDb(server);
-  const arrayKeys=["learners","learnerPromotions","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
+  const arrayKeys=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
   for(const key of arrayKeys){
     const l=Array.isArray(local?.[key])?local[key]:[], b=Array.isArray(base?.[key])?base[key]:[], remoteRows=Array.isArray(server?.[key])?server[key]:[];
     const sm=new Map(remoteRows.filter(x=>x&&x.id!=null).map(x=>[String(x.id),x]));
@@ -221,7 +221,7 @@ function mergeSharedData(server,local,base){
 
 function createFreshSchoolWorkspace(schoolName){
  const fresh=cloneDb(db)||{};
- const collections=["learners","learnerPromotions","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
+ const collections=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
  collections.forEach(key=>fresh[key]=[]);
  fresh.settings={school:schoolName||"New School",motto:"",term:"Term 1",year:String(new Date().getFullYear()),phone:"",email:"",schoolType:"Comprehensive",signatures:{}};
  fresh.subjectConfigs={};fresh.subjects=JSON.parse(JSON.stringify(defaultSubjects));
@@ -242,6 +242,7 @@ async function cloudLoad(){
     normalizeDbShape();
     if(!Array.isArray(db.learners)) db.learners=[];
 if(!Array.isArray(db.learnerPromotions)) db.learnerPromotions=[];
+if(!Array.isArray(db.learnerAssessmentSnapshots)) db.learnerAssessmentSnapshots=[];
     if(!Array.isArray(db.teachers)) db.teachers=[];
     if(!Array.isArray(db.teacherLoads)) db.teacherLoads=[];
     if(!Array.isArray(db.payments)) db.payments=[];
@@ -301,7 +302,7 @@ function normalizeDbShape(){
   if(!db || typeof db!=="object") db={};
   db.settings={school:"Your School Name",motto:"Building Better Schools, Together.",term:"Term 3",year:"2026",phone:"",email:"",...(db.settings||{})};
   if(!db.settings.signatures||typeof db.settings.signatures!=="object")db.settings.signatures={};
-  const arrays=["learners","learnerPromotions","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
+  const arrays=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
   for(const k of arrays) if(!Array.isArray(db[k])) db[k]=[];
   if(!Array.isArray(db.capitationTransactions)) db.capitationTransactions=[];
   if(!Array.isArray(db.bomBudgets)) db.bomBudgets=[];
@@ -333,7 +334,7 @@ function normalizeDbShape(){
   return db;
 }
 
-const CLOUD_PATCH_ARRAY_KEYS=["learners","learnerPromotions","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
+const CLOUD_PATCH_ARRAY_KEYS=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates"];
 const CLOUD_PATCH_OBJECT_KEYS=["settings","fees","subjectConfigs","timetableMeta"];
 
 function buildCloudPatch(local,base){
@@ -687,6 +688,7 @@ if(!db.fees) db.fees={};
 if(!Array.isArray(db.teacherLoads)) db.teacherLoads=[];
 if(!Array.isArray(db.learners)) db.learners=[];
 if(!Array.isArray(db.learnerPromotions)) db.learnerPromotions=[];
+if(!Array.isArray(db.learnerAssessmentSnapshots)) db.learnerAssessmentSnapshots=[];
 if(!Array.isArray(db.teachers)) db.teachers=[];
 if(!Array.isArray(db.payments)) db.payments=[];
 if(!Array.isArray(db.marks)) db.marks=[];
@@ -1941,6 +1943,52 @@ function learnerGrowthInsights(){
   <div class="toolbar"><button class="success" onclick="closeModal();bulkLearnerPromotionForm()">⬆ Start learner promotion</button><button class="secondary" onclick="closeModal()">Close</button></div>`);
 }
 
+// Academic assessment snapshots preserve class membership and learner identity as they existed at assessment time.
+function assessmentMarkFor(learnerId, examId){
+  return (db.marks||[]).find(m=>String(m.learner)===String(learnerId)&&String(m.exam)===String(examId)&&m.class)||null;
+}
+function learnerClassForAssessment(learner, examId){
+  const mark=assessmentMarkFor(learner?.id,examId);
+  if(mark?.class)return String(mark.class);
+  const snap=(db.learnerAssessmentSnapshots||[]).find(x=>String(x.learnerId)===String(learner?.id)&&String(x.examId)===String(examId));
+  if(snap?.className)return String(snap.className);
+  const ex=(db.exams||[]).find(x=>String(x.id)===String(examId));
+  const year=Number(ex?.year||db.settings.year||0);
+  const moves=(db.learnerPromotions||[]).filter(x=>String(x.learnerId)===String(learner?.id)).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+  let cls=String(learner?.class||'');
+  for(const move of moves){if(year&&Number(move.toYear||0)>year)cls=String(move.fromClass||cls);}
+  return cls;
+}
+function learnerSnapshotForAssessment(learner, examId){
+  const snap=(db.learnerAssessmentSnapshots||[]).find(x=>String(x.learnerId)===String(learner?.id)&&String(x.examId)===String(examId));
+  const mark=assessmentMarkFor(learner?.id,examId);
+  const promotion=(db.learnerPromotions||[]).filter(x=>String(x.learnerId)===String(learner?.id)&&String(x.fromClass)===String(learnerClassForAssessment(learner,examId))).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')))[0];
+  const base=snap?.learnerSnapshot||mark?.learnerSnapshot||promotion?.previousLearnerSnapshot||{};
+  return {...learner,...base,id:learner?.id||base.id,class:snap?.className||mark?.class||base.class||learnerClassForAssessment(learner,examId),stream:snap?.stream??mark?.stream??base.stream??learner?.stream};
+}
+function ensureLearnerAssessmentSnapshot(learner, exam){
+  if(!learner||!exam?.id)return null;
+  db.learnerAssessmentSnapshots=db.learnerAssessmentSnapshots||[];
+  let snap=db.learnerAssessmentSnapshots.find(x=>String(x.learnerId)===String(learner.id)&&String(x.examId)===String(exam.id));
+  if(!snap){
+    const existingMark=(db.marks||[]).find(m=>String(m.learner)===String(learner.id)&&String(m.exam)===String(exam.id)&&m.class);
+    const historicalClass=String(existingMark?.class||learner.class||'');
+    const historicalLearner=existingMark?.learnerSnapshot||learner;
+    snap={id:uid('LAS'),learnerId:learner.id,examId:exam.id,className:historicalClass,stream:String(existingMark?.stream??historicalLearner.stream??''),year:existingMark?.year||exam.year||db.settings.year,term:existingMark?.term||exam.term||db.settings.term,subjects:cloneDb(subjectsForPeriod(historicalClass,exam.year,exam.term)||[]),learnerSnapshot:cloneDb({...historicalLearner}),schoolSettingsSnapshot:cloneDb({school:db.settings.school,motto:db.settings.motto,headteacherName:db.settings.headteacherName,classTeacherName:db.settings.classTeacherName,signatures:db.settings.signatures||{},logoData:db.settings.logoData,logoUrl:db.settings.logoUrl}),schoolLogoHTML:schoolLogoHTML('report-school-logo'),createdAt:new Date().toISOString()};
+    snap.learnerSnapshot=cloneDb({...historicalLearner,class:historicalClass,stream:snap.stream});
+    db.learnerAssessmentSnapshots.push(snap);
+  }
+  return snap;
+}
+function learnersForAssessmentClass(className, examId, stream=''){
+  const ids=new Set((db.marks||[]).filter(m=>String(m.exam)===String(examId)&&String(m.class||'')===String(className)).map(m=>String(m.learner)));
+  const current=(db.learners||[]).filter(l=>String(l.class||'')===String(className));
+  const snapRows=(db.learnerAssessmentSnapshots||[]).filter(x=>String(x.examId)===String(examId)&&String(x.className)===String(className));
+  const promotionRows=(db.learnerPromotions||[]).filter(p=>String(p.fromClass||'')===String(className)&&p.previousLearnerSnapshot).map(p=>p.previousLearnerSnapshot);
+  const all=[...new Map([...current,...promotionRows,...(db.learners||[]).filter(l=>ids.has(String(l.id))),...snapRows.map(x=>x.learnerSnapshot||{})].filter(l=>l&&l.id).map(l=>[String(l.id),l])).values()];
+  return all.map(l=>learnerSnapshotForAssessment((db.learners||[]).find(x=>String(x.id)===String(l.id))||l,examId))
+    .filter(l=>String(l.class||'')===String(className)&&(!stream||String(l.stream||'').trim()===String(stream).trim())&&!['Archived','Deleted','Alumni','Transferred','Withdrawn'].includes(String(l.status||'Active')));
+}
 function bulkLearnerPromotionForm(){
   if(typeof canManageSchoolTimetable!=="function"||!canManageSchoolTimetable()){
     toast("Bulk promotion is restricted to the school administrator, headteacher and deputy headteacher.");return;
@@ -1996,7 +2044,7 @@ async function approveBulkLearnerPromotion(){
       const previousClass=live.class,previousStream=live.stream||'';
       live.class=target;live.updatedAt=now;live.updatedBy=cloudUser?.id||actor;
       live.lastPromotionBatchId=batchId;live.lastPromotedAt=now;
-      (db.learnerPromotions||(db.learnerPromotions=[])).push({id:uid('PH'),batchId,learnerId:live.id,admission:live.adm||'',learnerName:live.name||'',fromClass:previousClass,toClass:target,fromStream:previousStream,toStream:previousStream,fromYear,toYear,createdAt:now,createdBy:actor});
+      (db.learnerPromotions||(db.learnerPromotions=[])).push({id:uid('PH'),batchId,learnerId:live.id,admission:live.adm||'',learnerName:live.name||'',fromClass:previousClass,toClass:target,fromStream:previousStream,toStream:previousStream,fromYear,toYear,createdAt:now,createdBy:actor,previousLearnerSnapshot:cloneDb({...live,class:previousClass,stream:previousStream}),historicalRecordVersion:1});
     }
     db.audit=db.audit||[];db.audit.unshift({id:uid('AU'),user:cloudUser?.id||'Authenticated staff',teacherName:actor,action:`Bulk learner promotion approved: ${candidates.length} learners ${source} to ${target}, ${fromYear} to ${toYear} (Batch ${batchId})`,date:now});db.audit=db.audit.slice(0,1000);
     const saved=await save();
@@ -2091,12 +2139,13 @@ async function saveLearner(id){
   audit(id?"Learner edited":"Learner added");closeModal();Learners();toast("Learner saved successfully");
 }
 function archiveLearner(id){if(confirm("Archive this learner?")){let l=db.learners.find(x=>x.id===id);if(l)l.status="Archived";save();audit("Learner archived");Learners()}}
-function printClassList(){openModal(`<h2>Print Class List</h2>${field("Class","pc","Grade 1","select",classes)}<div class="toolbar"><button onclick="renderClassList()">Generate</button><button class="success" onclick="downloadClassListPDF()">Download A4 PDF</button><button class="light" onclick="printClassListA4()">Print A4</button></div><div id="classListOut"></div>`)}
-function classListHTML(c){
-  const ls=db.learners.filter(l=>l.class===c&&l.status!=="Archived"&&l.status!=="Deleted"&&l.status!=="Alumni").slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+function printClassList(){openModal(`<h2>Print Class List</h2>${field("Class","pc","Grade 1","select",classes)}<div class="field"><label>Roster period</label><select id="f_pcexam"><option value="">Current class register</option>${(db.exams||[]).map(x=>`<option value="${esc(x.id)}">Historical — ${esc(x.name||x.type||"Assessment")} • ${esc(x.term||"")} ${esc(String(x.year||""))}</option>`).join("")}</select></div><p class="small">Choose a historical assessment to reproduce the class membership as it was recorded for that assessment.</p><div class="toolbar"><button onclick="renderClassList()">Generate</button><button class="success" onclick="downloadClassListPDF()">Download A4 PDF</button><button class="light" onclick="printClassListA4()">Print A4</button></div><div id="classListOut"></div>`)}
+function classListHTML(c,examId=""){
+  const exam=(db.exams||[]).find(x=>String(x.id)===String(examId));
+  const ls=(exam?learnersForAssessmentClass(c,examId):db.learners.filter(l=>String(l.class)===String(c)&&!["Archived","Deleted","Alumni","Transferred","Withdrawn"].includes(String(l.status||"Active")))).slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
   const today=new Date().toLocaleDateString("en-GB");
   return `<div class="report class-list-print jenga-print-document">
-    <div class="jenga-print-heading">${schoolIdentityImage("schoolhead-logo")}<div><h1>${esc(db.settings.school||"School")}</h1><p>LEARNER CLASS REGISTER</p><p>${esc(c)} &nbsp;|&nbsp; ${esc(db.settings.term||"")} ${esc(String(db.settings.year||""))}</p></div></div>
+    <div class="jenga-print-heading">${schoolIdentityImage("schoolhead-logo")}<div><h1>${esc(db.settings.school||"School")}</h1><p>LEARNER CLASS REGISTER</p><p>${esc(c)} &nbsp;|&nbsp; ${esc(exam?.term||db.settings.term||"")} ${esc(String(exam?.year||db.settings.year||""))}${exam?" • HISTORICAL ASSESSMENT ROSTER":" • CURRENT REGISTER"}</p></div></div>
     <div class="jenga-print-meta"><span><b>Total learners:</b> ${ls.length}</span><span><b>Class teacher:</b> __________________________</span><span><b>Printed:</b> ${today}</span></div>
     <table class="register-table jenga-class-list-table"><thead><tr><th>No.</th><th>Admission No.</th><th>Learner's Full Name</th><th>Gender</th><th>Stream</th><th>Signature / Remarks</th></tr></thead>
     <tbody>${ls.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.adm||"")}</td><td class="jenga-learner-name">${esc(l.name||"")}</td><td>${esc(l.gender||"")}</td><td>${esc(l.stream||"")}</td><td></td></tr>`).join("")||'<tr><td colspan="6">No active learners found in this class.</td></tr>'}</tbody></table>
@@ -2104,9 +2153,9 @@ function classListHTML(c){
     <p class="jenga-print-footnote">School record • Handle learner information confidentially</p>
   </div>`;
 }
-function renderClassList(){const c=v("pc");document.getElementById("classListOut").innerHTML=classListHTML(c)}
-async function downloadClassListPDF(){const c=v("pc");const ls=db.learners.filter(l=>l.class===c&&l.status!=="Archived");if(!ls.length){toast("No learners found in this class");return}await downloadPrintableDocument(classListHTML(c),`${c.replace(/[^a-z0-9]+/gi,"-")}-Class-List-${db.settings.term}-${db.settings.year}.pdf`,"portrait")}
-function printClassListA4(){const c=v("pc");const ls=db.learners.filter(l=>l.class===c&&l.status!=="Archived");if(!ls.length){toast("No learners found in this class");return}openPrintableWindow(classListHTML(c),`${c} Class List`,"portrait")}
+function renderClassList(){const c=v("pc"),e=v("pcexam");document.getElementById("classListOut").innerHTML=classListHTML(c,e)}
+async function downloadClassListPDF(){const c=v("pc"),e=v("pcexam"),ls=e?learnersForAssessmentClass(c,e):db.learners.filter(l=>String(l.class)===String(c)&&!["Archived","Deleted","Alumni","Transferred","Withdrawn"].includes(String(l.status||"Active")));if(!ls.length){toast("No learners found in this class / period");return}const ex=db.exams.find(x=>String(x.id)===String(e));await downloadPrintableDocument(classListHTML(c,e),`${c.replace(/[^a-z0-9]+/gi,"-")}-Class-List-${ex?.term||db.settings.term}-${ex?.year||db.settings.year}.pdf`,"portrait")}
+function printClassListA4(){const c=v("pc"),e=v("pcexam"),ls=e?learnersForAssessmentClass(c,e):db.learners.filter(l=>String(l.class)===String(c)&&!["Archived","Deleted","Alumni","Transferred","Withdrawn"].includes(String(l.status||"Active")));if(!ls.length){toast("No learners found in this class / period");return}openPrintableWindow(classListHTML(c,e),`${c} Class List`,"portrait")}
 function Teachers(){let rows=db.teachers.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.name)}</td><td>${esc(t.staff)}</td><td>${esc(t.role)}</td><td>${esc(t.subjects)}</td><td>${esc(t.classes)}</td><td>${esc(t.phone)}</td></tr>`).join("");document.getElementById("content").innerHTML=`<div class="card"><div class="section-title"><h2>Teacher Register</h2><button onclick="teacherForm()">+ Add Teacher</button></div><div class="tablewrap"><table class="table"><tr><th>#</th><th>Name</th><th>Staff No.</th><th>Role</th><th>Subjects</th><th>Classes</th><th>Phone</th></tr>${rows||"<tr><td colspan=7>No teachers yet.</td></tr>"}</table></div></div>`}
 function teacherForm(){openModal(`<h2>Add Teacher</h2><div class="formgrid">${field("Full Name","name")}${field("Staff Number","staff")}${field("Role","role","Teacher","select",["Teacher","Class Teacher","Headteacher","Deputy Headteacher","ECDE Teacher","Accountant/Bursar"])}${field("Subjects","subjects")}${field("Classes","classes")}${field("Phone","phone")}</div><div class="toolbar"><button onclick="saveTeacher()">Save</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`)}
 function saveTeacher(){db.teachers.push({id:uid("T"),no:Math.max(0,...(db.teachers||[]).map(t=>Number(t.no)||0))+1,name:v("name"),staff:v("staff"),role:v("role"),subjects:v("subjects"),classes:v("classes"),phone:v("phone")});save();audit("Teacher added");closeModal();Teachers();toast("Teacher saved")}
@@ -2187,7 +2236,7 @@ async function saveMarks(){
   if(synced===true)toast("Marks saved successfully");
   else toast("Marks could not be confirmed in the shared database. Keep this page open and retry.");
 }
-function calcLearner(lid,exam){let l=db.learners.find(x=>x.id===lid),e=db.exams.find(x=>x.id===exam)||{},ss=subjectsForPeriod(l.class,e.year,e.term),vals=db.marks.filter(m=>m.learner===lid&&m.exam===exam&&ss.includes(m.subject)).map(m=>Number(m.mark));let total=vals.reduce((a,b)=>a+b,0),avg=vals.length?total/vals.length:0;return {total,avg,n:vals.length}}
+function calcLearner(lid,exam,className){let l=db.learners.find(x=>String(x.id)===String(lid)),e=db.exams.find(x=>String(x.id)===String(exam))||{},ss=subjectsForPeriod(className||learnerClassForAssessment(l,exam)||l?.class,e.year,e.term),vals=db.marks.filter(m=>String(m.learner)===String(lid)&&String(m.exam)===String(exam)&&ss.includes(m.subject)).map(m=>Number(m.mark));let total=vals.reduce((a,b)=>a+b,0),avg=vals.length?total/vals.length:0;return {total,avg,n:vals.length}}
 function Rankings(){
   const exam=db.exams.find(x=>String(x.term)===String(db.settings.term)&&String(x.year)===String(db.settings.year))||db.exams[0]||{};
   const c=classes.includes("Grade 7")?"Grade 7":classes[0]||"";
@@ -2201,8 +2250,9 @@ function Rankings(){
 }
 function renderOverallRanking(){
   const c=v("rc"),e=v("rex"),ex=db.exams.find(x=>x.id===e)||{};
-  const ls=db.learners.filter(l=>l.class===c&&l.status!=="Archived");
-  const subjects=subjectsForPeriod(c,ex.year||db.settings.year,ex.term||db.settings.term).slice(0,9);
+  const ls=learnersForAssessmentClass(c,e);
+  const classSnapshot=(db.learnerAssessmentSnapshots||[]).find(x=>String(x.examId)===String(e)&&String(x.className)===String(c));
+  const subjects=(Array.isArray(classSnapshot?.subjects)&&classSnapshot.subjects.length?classSnapshot.subjects:subjectsForPeriod(c,ex.year||db.settings.year,ex.term||db.settings.term)).slice(0,9);
   const gradeInfo=[
     {code:"EE1",label:"Exceeding Expectations 1",min:41,max:50,color:"#16834a",points:8},
     {code:"EE2",label:"Exceeding Expectations 2",min:36,max:40.999,color:"#3b9b62",points:7},
@@ -2420,9 +2470,11 @@ function reportLearners(){
   const selectedClass=classEl?.value||"";
   const selectedStream=document.getElementById("f_rs")?.value||"";
   const query=(searchEl?.value||"").trim().toLowerCase();
-  return (db.learners||[])
+  const examId=document.getElementById("f_re")?.value||"";
+  const base=selectedClass&&examId?learnersForAssessmentClass(selectedClass,examId,selectedStream):((db.learners||[]).filter(l=>!selectedClass||l.class===selectedClass));
+  return base
     .filter(l=>l && l.status!=="Archived")
-    .filter(l=>!selectedClass || l.class===selectedClass)
+    .filter(l=>!selectedClass || (examId?learnerClassForAssessment(l,examId)===selectedClass:l.class===selectedClass))
     .filter(l=>!selectedStream || String(l.stream||"").trim()===selectedStream)
     .filter(l=>{
       if(!query)return true;
@@ -2460,6 +2512,7 @@ function Reports(){
  <div id="reportout" style="margin-top:15px"></div><div id="bulkReportStage" class="bulk-report-stage"></div></div>`;
  document.getElementById("f_rc").onchange=()=>{refreshReportStreams();loadReportLearners()};
  document.getElementById("f_rs").onchange=loadReportLearners;
+ document.getElementById("f_re").onchange=loadReportLearners;
  refreshReportStreams();loadReportLearners();
 }
 function clearReportSearch(){let q=document.getElementById("reportSearch");if(q)q.value="";let c=document.getElementById("f_rc");if(c)c.value="";let st=document.getElementById("f_rs");if(st)st.value="";refreshReportStreams();loadReportLearners()}
@@ -2561,7 +2614,14 @@ function buildTeacherReportComment(avg,delta,strengths,areas,hasMarks){
  return opening+progress+strength+support+" The learner is encouraged to participate actively, complete assigned work and seek clarification whenever necessary.";
 }
 function buildLearnerReportHTML(l,e,options={}){
- const ex=db.exams.find(x=>String(x.id)===String(e))||{},ss=subjectsForPeriod(l.class,ex.year,ex.term);
+ const ex=db.exams.find(x=>String(x.id)===String(e))||{};
+ const historicalLearner=learnerSnapshotForAssessment(l,e);
+ const reportClass=learnerClassForAssessment(historicalLearner,e)||historicalLearner.class||l.class;
+ l={...l,...historicalLearner,class:reportClass,stream:historicalLearner.stream||l.stream,reportComment:(l.reportCommentsByExam||{})[String(e)]||l.teacherReportComment||""};
+ const savedSnapshot=(db.learnerAssessmentSnapshots||[]).find(x=>String(x.learnerId)===String(l.id)&&String(x.examId)===String(e));
+ const reportSettings=savedSnapshot?.schoolSettingsSnapshot||db.settings;
+ const reportLogo=savedSnapshot?.schoolLogoHTML||schoolLogoHTML("report-school-logo");
+ const ss=Array.isArray(savedSnapshot?.subjects)&&savedSnapshot.subjects.length?savedSnapshot.subjects:subjectsForPeriod(reportClass,ex.year,ex.term);
  const previousExam=reportPreviousAssessment(e);
  const ms=ss.map(subject=>{
    const current=db.marks.find(x=>x.learner===l.id&&String(x.exam)===String(e)&&x.subject===subject)?.mark;
@@ -2570,10 +2630,10 @@ function buildLearnerReportHTML(l,e,options={}){
  });
  const vals=ms.filter(x=>x.m!==undefined&&x.m!==null&&x.m!=="").map(x=>Number(x.m)).filter(Number.isFinite);
  const total=vals.reduce((a,b)=>a+b,0),avg=vals.length?total/vals.length:0;
- const prior=previousExam?reportLearnerAverage(l.id,previousExam.id,l.class):null;
+ const prior=previousExam?reportLearnerAverage(l.id,previousExam.id,learnerClassForAssessment(l,previousExam.id)||l.class):null;
  const overallDelta=prior&&prior.count?avg-prior.avg:null;
- const classLs=db.learners.filter(x=>x.class===l.class&&String(x.stream||"").trim()===String(l.stream||"").trim()&&x.status!=="Archived");
- const ranked=classLs.map(x=>({id:x.id,...calcLearner(x.id,e)})).filter(x=>x.n>0).sort((a,b)=>b.avg-a.avg||b.total-a.total);
+ const classLs=learnersForAssessmentClass(reportClass,e,l.stream||"");
+ const ranked=classLs.map(x=>({id:x.id,...calcLearner(x.id,e,reportClass)})).filter(x=>x.n>0).sort((a,b)=>b.avg-a.avg||b.total-a.total);
  const idx=ranked.findIndex(x=>x.id===l.id),pos=idx>=0?`${idx+1}/${classLs.length}`:"—";
  const sorted=ms.filter(x=>x.m!==undefined&&x.m!==null&&x.m!=="").sort((a,b)=>Number(b.m)-Number(a.m));
  const strengths=sorted.slice(0,2).map(x=>x.s),areas=[...sorted].reverse().slice(0,2).map(x=>x.s);
@@ -2590,13 +2650,13 @@ function buildLearnerReportHTML(l,e,options={}){
    </tr>`;
  }).join("");
  const paths=reportPathways(ms),pathRows=paths.vals.map(x=>`<div class="pathway-item"><div class="pathway-label"><b>${esc(x.name)}</b><span>${x.count?`${x.total.toFixed(1)}/${x.max} • ${x.score.toFixed(1)}%`:"No marks"}</span></div><div class="pathway-track"><span style="width:${Math.max(0,Math.min(100,x.score))}%"></span></div></div>`).join("");
- const school=esc(db.settings.school||"JengaEdu Comprehensive School"),term=esc(ex.term||db.settings.term),year=esc(String(ex.year||db.settings.year));
- const signatures=db.settings.signatures||{};
+ const school=esc(reportSettings.school||"JengaEdu Comprehensive School"),term=esc(ex.term||reportSettings.term||db.settings.term),year=esc(String(ex.year||reportSettings.year||db.settings.year));
+ const signatures=reportSettings.signatures||{};
  const signatureBlock=(role,label)=>signatures[role]?`<img class="report-staff-signature" src="${esc(signatures[role])}" alt="${esc(label)} signature">`:"";
- const headName=esc(db.settings.headteacherName||"Headteacher");
- const classTeacherName=esc(l.classTeacherName||db.settings.classTeacherName||"Class Teacher");
+ const headName=esc(reportSettings.headteacherName||"Headteacher");
+ const classTeacherName=esc(l.classTeacherName||reportSettings.classTeacherName||"Class Teacher");
  return `<div class="printreport class-bulk-report">
- <div class="prhead">${schoolLogoHTML("report-school-logo")}<div class="prschool">${school}</div><div class="prsubtitle">SCHOOL REPORT</div><div class="prmeta">${term} • ${year} • ${esc(ex.name||ex.type||"Assessment")}</div></div>
+ <div class="prhead">${reportLogo}<div class="prschool">${school}</div><div class="prsubtitle">SCHOOL REPORT</div><div class="prmeta">${term} • ${year} • ${esc(ex.name||ex.type||"Assessment")}</div></div>
  <div class="prstudent${l.photoData?" has-learner-photo":""}">
    ${l.photoData?`<div class="report-learner-photo-wrap"><img class="report-learner-photo" src="${esc(l.photoData)}" alt="Learner photograph"></div>`:""}
    <div><b>LEARNER'S NAME</b><br>${esc(l.name)}</div><div><b>ADMISSION NO.</b><br>${esc(l.adm||"—")}</div>
@@ -2618,31 +2678,33 @@ function buildLearnerReportHTML(l,e,options={}){
  <p class="report-graph-legend"><span class="legend-current"></span> Current assessment <span class="legend-previous"></span> Previous assessment <span class="legend-decline">Red = decline</span></p>
  <h3 class="report-section-title">Pathway Performance Profile</h3><div class="pathway-profile">${pathRows}</div>
  <p class="strong-pathway"><b>Strongest Pathway:</b> ${paths.strongest?`${esc(paths.strongest.name)} (${paths.strongest.score.toFixed(1)}%)`:"Not available — enter marks to calculate."}</p>
- <div class="prrec"><b>Class Teacher's Professional Comment</b><br>${esc(l.teacherReportComment||rec)}</div>
+ <div class="prrec"><b>Class Teacher's Professional Comment</b><br>${esc(l.reportComment||rec)}</div>
  <div class="prsign">
    <div>${signatureBlock("classTeacher","Class Teacher")}<b>${classTeacherName}</b><br>Class Teacher<br>Signature / Date</div>
    <div>${signatureBlock("headteacher","Headteacher")}<b>${headName}</b><br>${esc(schoolHeadDesignation())}<br>Signature / Date</div>
    <div><b>Parent / Guardian</b><br>____________________<br>Signature / Date</div>
  </div>
- <footer class="individual-school-motto">${esc(db.settings.motto||"")}</footer></div>`;
+ <footer class="individual-school-motto">${esc(reportSettings.motto||"")}</footer></div>`;
 }
 function showReport(){
  const l=db.learners.find(x=>x.id===v('rl')),e=v('re');
  if(!l){toast('Select a learner');return}
- document.getElementById('reportout').innerHTML=buildLearnerReportHTML(l,e)+`<div class="report-comment-editor no-print"><label for="learnerReportComment"><b>Class teacher's comment (editable)</b></label><textarea id="learnerReportComment" rows="3" placeholder="Add an individual comment, action point or recommendation...">${esc(l.teacherReportComment||"")}</textarea><button class="light" onclick="saveLearnerReportComment('${esc(l.id)}')">Save teacher comment & refresh report</button></div><div class="toolbar no-print" style="margin-top:10px"><button onclick="downloadReportPDF()">⬇️ Download Report PDF</button><button class="success" onclick="emailSelectedReport()">✉ Email PDF to Parent</button><button class="light" onclick="window.print()">🖨️ Print A4 Report</button></div>`;
+ document.getElementById('reportout').innerHTML=buildLearnerReportHTML(l,e)+`<div class="report-comment-editor no-print"><label for="learnerReportComment"><b>Class teacher's comment (editable)</b></label><textarea id="learnerReportComment" rows="3" placeholder="Add an individual comment, action point or recommendation...">${esc((l.reportCommentsByExam||{})[String(v("re"))]||"")}</textarea><button class="light" onclick="saveLearnerReportComment('${esc(l.id)}')">Save teacher comment & refresh report</button></div><div class="toolbar no-print" style="margin-top:10px"><button onclick="downloadReportPDF()">⬇️ Download Report PDF</button><button class="success" onclick="emailSelectedReport()">✉ Email PDF to Parent</button><button class="light" onclick="window.print()">🖨️ Print A4 Report</button></div>`;
  const stage=document.getElementById('reportout').querySelector('.printreport');if(stage)stage.id='reportPdfTarget';
 }
 async function saveLearnerReportComment(learnerId){
  const learner=db.learners.find(x=>String(x.id)===String(learnerId));
  if(!learner)return toast("Learner not found");
- learner.teacherReportComment=String(document.getElementById("learnerReportComment")?.value||"").trim();
+ const examId=String(v("re")||"");
+ learner.reportCommentsByExam=learner.reportCommentsByExam||{};
+ learner.reportCommentsByExam[examId]=String(document.getElementById("learnerReportComment")?.value||"").trim();
  const ok=await save();
  if(ok===false)return toast("Comment could not be saved");
  audit("Teacher report comment updated for "+(learner.adm||learner.name));
  showReport();
  toast("Teacher comment saved");
 }
-function selectedClassReportData(){const c=document.getElementById('f_rc')?.value||'',st=document.getElementById('f_rs')?.value||'',e=document.getElementById('f_re')?.value||'';if(!c){toast('Select a class first');return null}const learners=db.learners.filter(l=>l.class===c&&(!st||String(l.stream||'').trim()===st)&&l.status!=='Archived').sort((a,b)=>String(a.adm||'').localeCompare(String(b.adm||''),undefined,{numeric:true})||String(a.name).localeCompare(String(b.name)));if(!learners.length){toast('No active learners found in this class / stream');return null}return {c,stream:st,e,learners}}
+function selectedClassReportData(){const c=document.getElementById('f_rc')?.value||'',st=document.getElementById('f_rs')?.value||'',e=document.getElementById('f_re')?.value||'';if(!c){toast('Select a class first');return null}const learners=learnersForAssessmentClass(c,e,st).sort((a,b)=>String(a.adm||'').localeCompare(String(b.adm||''),undefined,{numeric:true})||String(a.name).localeCompare(String(b.name)));if(!learners.length){toast('No active learners found in this class / stream');return null}return {c,stream:st,e,learners}}
 function makeBulkReportDocument(data){return `<div class="bulk-print-document">${data.learners.map((l,i)=>`<section class="bulk-report-page ${i?'bulk-page-break':''}">${buildLearnerReportHTML(l,data.e)}</section>`).join('')}</div>`}
 function printAllClassReports(){const data=selectedClassReportData();if(!data)return;const stage=document.getElementById('bulkReportStage'),home=stage.parentElement;stage.innerHTML=makeBulkReportDocument(data);stage.style.display='block';document.body.appendChild(stage);document.body.classList.add('printing-bulk-reports');audit(`Bulk report print prepared for ${data.c}${data.stream?" "+data.stream:""} (${data.learners.length} learners)`);window.print();setTimeout(()=>{document.body.classList.remove('printing-bulk-reports');stage.innerHTML='';stage.style.display='none';home.appendChild(stage)},1000)}
 async function downloadAllClassReportsPDF(){
@@ -2927,7 +2989,7 @@ function downloadCsvFile(rows,filename){const csv=rows.map(r=>r.map(x=>`"${Strin
 function downloadDedicatedCsvTemplate(kind){if(kind==="marks"){const c=v("mclass")||classes[0]||"Grade 1",e=v("mex"),subject=v("msub")||"",max=markMaxForExam(e),learners=db.learners.filter(l=>l.class===c&&l.status!=="Archived");downloadCsvFile([["admission_number","learner_name","mark"],...learners.map(l=>[l.adm,l.name,""])],`${c}-${subject||"subject"}-marks-template-out-of-${max}.csv`);return;}if(kind==="fees"){downloadCsvFile([["admission_number","amount_paid","payment_date","reference"],["ADM001","0","",""]],"fees_upload_template.csv");return;}toast("Template is not available for this module yet");}
 function uploadMealsCsv(input){readCsvFileInput(input,text=>{const rows=parseDedicatedCsv(text);if(!rows.length){toast("CSV is empty or missing a header row");return}db.mealRecords=db.mealRecords||[];let added=0,updated=0,skipped=0;rows.forEach(r=>{const adm=csvGet(r,["admission","adm","admission_number","adm_no","learner_admission"]),l=db.learners.find(x=>String(x.adm||"").trim().toLowerCase()===adm.trim().toLowerCase()&&x.status!=="Archived");if(!l||!adm){skipped++;return}let rec=db.mealRecords.find(x=>String(x.learner)===String(l.id)&&String(x.term||db.settings.term)===String(csvGet(r,["term"])||db.settings.term)&&String(x.year||db.settings.year)===String(csvGet(r,["year"])||db.settings.year));const values={learner:l.id,class:l.class,maize:csvGet(r,["maize"]),beans:csvGet(r,["beans"]),teachersWelfare:csvGet(r,["teachers_welfare_meals","teachers_welfare","welfare"]),totalDays:csvGet(r,["total_days","days","total"]),remarks:csvGet(r,["remarks","comments"]),term:csvGet(r,["term"])||db.settings.term,year:String(csvGet(r,["year","academic_year"])||db.settings.year),updatedAt:new Date().toISOString()};if(rec){Object.assign(rec,values);updated++}else{db.mealRecords.push({id:uid("MEAL"),...values});added++}});if(added+updated){save();audit(`Meals CSV import: ${added} added, ${updated} updated, ${skipped} skipped`)}input.value="";toast(`Meals CSV: ${added} added, ${updated} updated, ${skipped} skipped. Reopen register to view records.`)})}
 function marksRegisterHTML(c,examId,subject,maxMark=50){
-  const ls=db.learners.filter(l=>l.class===c&&l.status!=="Archived"&&l.status!=="Deleted"&&l.status!=="Alumni").slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+  const ls=db.learners.filter(l=>String(l.class)===String(c)&&!["Archived","Deleted","Alumni","Transferred","Withdrawn"].includes(String(l.status||"Active"))).slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
   const exam=(db.exams||[]).find(x=>String(x.id)===String(examId))||{};
   const max=Number(maxMark)||50;
   const rows=ls.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.adm||"")}</td><td class="marks-learner-name">${esc(l.name||"")}</td><td class="marks-write"></td><td class="marks-grade"></td><td class="marks-remarks"></td></tr>`).join("");
@@ -3549,7 +3611,10 @@ async function saveMarks(){
   // A blank cell is not a delete command. It may be blank because this screen
   // was loaded before another teacher saved a mark. Preserve the cloud record.
   if(val===""){if(i>=0)blankExisting++;continue}
-  const o={id:i>=0?db.marks[i].id:uid("M"),learner:inp.dataset.id,class:c,subject:s,exam:e,mark:Number(val),year:ex?.year,term:ex?.term};
+  const learner=(db.learners||[]).find(x=>String(x.id)===String(inp.dataset.id));
+  const prior=i>=0?db.marks[i]:null;
+  const assessmentSnapshot=ensureLearnerAssessmentSnapshot(learner,ex);
+  const o={...(prior||{}),id:i>=0?db.marks[i].id:uid("M"),learner:inp.dataset.id,class:prior?.class||c,stream:prior?.stream??learner?.stream??"",learnerSnapshot:prior?.learnerSnapshot||cloneDb(assessmentSnapshot?.learnerSnapshot||learner||{}),subject:s,exam:e,mark:Number(val),year:prior?.year||ex?.year,term:prior?.term||ex?.term};
   if(i>=0){if(!sameJson(db.marks[i],o)){db.marks[i]=o;changed++}}
   else{db.marks.push(o);changed++}
  }
@@ -3557,7 +3622,7 @@ async function saveMarks(){
  if(!ok){toast("Marks are saved on this device but the cloud has not confirmed them. Sync again; conflicting edits are protected and must be reviewed.");return}
  toast(`${changed} mark record(s) saved for ${c}.${blankExisting?` ${blankExisting} blank existing cell(s) were preserved.`:""}`);
 }
-function uploadMarksCsv(input){readCsvFileInput(input,async text=>{const rows=parseDedicatedCsv(text);if(!rows.length){toast("CSV is empty or missing a header row");return}const examId=v("mex"),className=v("mclass"),subject=v("msub"),exam=db.exams.find(x=>x.id===examId),max=markMaxForExam(examId);if(!exam||!className||!subject){toast("Select assessment, class and subject before uploading");input.value="";return}let added=0,updated=0,skipped=0;rows.forEach(r=>{const adm=csvGet(r,["admission_number","admission","adm","adm_no"]),raw=csvGet(r,["mark","marks","score"]),learner=db.learners.find(x=>String(x.adm||"").trim().toLowerCase()===String(adm).trim().toLowerCase()&&x.class===className&&x.status!=="Archived"),n=Number(raw);if(!learner||raw===""||!Number.isFinite(n)||n<0||n>max){skipped++;return}const i=db.marks.findIndex(x=>x.learner===learner.id&&x.exam===examId&&x.subject===subject),rec={id:i>=0?db.marks[i].id:uid("M"),learner:learner.id,class:className,subject,exam:examId,mark:n,year:exam.year,term:exam.term};if(i>=0){db.marks[i]=rec;updated++;}else{db.marks.push(rec);added++;}});let saved=true;if(added+updated){saved=await audit(`Marks CSV uploaded: ${added} new, ${updated} updated`);}input.value="";toast(`Marks CSV: ${added} added, ${updated} updated, ${skipped} skipped.${saved?" Save confirmed or safely queued.":" Cloud confirmation pending; use Sync before signing out."} Maximum mark: ${max}.`);loadMarks();});}
+function uploadMarksCsv(input){readCsvFileInput(input,async text=>{const rows=parseDedicatedCsv(text);if(!rows.length){toast("CSV is empty or missing a header row");return}const examId=v("mex"),className=v("mclass"),subject=v("msub"),exam=db.exams.find(x=>x.id===examId),max=markMaxForExam(examId);if(!exam||!className||!subject){toast("Select assessment, class and subject before uploading");input.value="";return}let added=0,updated=0,skipped=0;rows.forEach(r=>{const adm=csvGet(r,["admission_number","admission","adm","adm_no"]),raw=csvGet(r,["mark","marks","score"]),learner=db.learners.find(x=>String(x.adm||"").trim().toLowerCase()===String(adm).trim().toLowerCase()&&x.class===className&&x.status!=="Archived"),n=Number(raw);if(!learner||raw===""||!Number.isFinite(n)||n<0||n>max){skipped++;return}const i=db.marks.findIndex(x=>x.learner===learner.id&&x.exam===examId&&x.subject===subject),snap=ensureLearnerAssessmentSnapshot(learner,exam),prior=i>=0?db.marks[i]:null,rec={...(prior||{}),id:i>=0?db.marks[i].id:uid("M"),learner:learner.id,class:prior?.class||className,stream:prior?.stream??learner.stream??"",learnerSnapshot:prior?.learnerSnapshot||cloneDb(snap?.learnerSnapshot||learner),subject,exam:examId,mark:n,year:prior?.year||exam.year,term:prior?.term||exam.term};if(i>=0){db.marks[i]=rec;updated++;}else{db.marks.push(rec);added++;}});let saved=true;if(added+updated){saved=await audit(`Marks CSV uploaded: ${added} new, ${updated} updated`);}input.value="";toast(`Marks CSV: ${added} added, ${updated} updated, ${skipped} skipped.${saved?" Save confirmed or safely queued.":" Cloud confirmation pending; use Sync before signing out."} Maximum mark: ${max}.`);loadMarks();});}
 
 
 function teacherLoadForm(id=""){const x=db.teacherLoads.find(a=>a.id===id)||{teacherId:db.teachers[0]?.id||"",class:"Grade 4",subject:"",weeklyLessons:4};const os=subjectsForPeriod(x.class),teachers=(db.teachers||[]).map(t=>`<option value="${esc(t.id)}" ${t.id===x.teacherId?"selected":""}>${esc(t.name)}${t.staff?" — "+esc(t.staff):""}</option>`).join("");openModal(`<h2>${id?"Edit":"Add"} Teaching Assignment</h2><p class="small">A teacher may teach different subjects in different classes. These assignments are used by the timetable engine.</p><div class="formgrid"><div class="field"><label>Teacher</label><select id="f_tlteacher">${teachers}</select></div>${field("Class","tlclass",x.class,"select",classes)}${field("Subject","tlsub",x.subject||os[0]||"","select",os)}${field("Lessons / week","tlfreq",x.weeklyLessons||4,"number")}</div><div class="toolbar"><button onclick="saveTeacherLoad('${id}')">Save Assignment</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`);document.getElementById("f_tlclass")?.addEventListener("change",()=>{const c=v("tlclass"),s=document.getElementById("f_tlsub"),a=subjectsForPeriod(c);s.innerHTML=a.map(q=>`<option value="${esc(q)}">${esc(q)}</option>`).join("")})}
