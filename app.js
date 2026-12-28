@@ -4181,6 +4181,19 @@ try {
     openModal,
     closeModal
   });
+  const requiredTeachingActions = [
+    'teachingRecordForm', 'teachingSchemeForm', 'teachingObservationForm',
+    'teachingSupportPlanForm', 'teachingLearningCheckForm', 'teachingSaveRecord',
+    'teachingSaveScheme', 'teachingSetVerification', 'teachingSaveObservation',
+    'teachingSaveSupportPlan', 'teachingSaveLearningCheck', 'teachingReview',
+    'teachingPrintRecord', 'teachingPrintRegister', 'teachingFilterTables'
+  ];
+  const missingTeachingActions = requiredTeachingActions.filter(name => typeof window[name] !== 'function');
+  if (missingTeachingActions.length) {
+    console.error('JengaEdu teaching module actions missing:', missingTeachingActions);
+  } else {
+    console.info('JengaEdu teaching module actions ready:', requiredTeachingActions.length);
+  }
 } catch (e) {
   console.error("Teacher Performance action registration failed:", e);
 }
