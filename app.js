@@ -1167,9 +1167,9 @@ async function ParentsWebsitePublishing(){
  if(!cloudReady||!cloudUser||!schoolId){c.innerHTML='<div class="card"><h2>Parents Website Publishing</h2><p>Sign in to an active school workspace first.</p></div>';return;}
  const {data:pubs,error:pe}=await cloud.from("parent_portal_publications").select("*").eq("school_id",schoolId).order("created_at",{ascending:false});
  if(pe){c.innerHTML=`<div class="card"><h2>Parents Website Publishing</h2><p class="error">${esc(pe.message)}</p><p>Apply the parents website publishing migration in Supabase before using this page.</p></div>`;return;}
- const types={fees:"Fees / balances",fee_structure:"Fee structure",fee_statement:"Fee statement",leaving_certificate:"Leaving certificate",games_results:"Games & sports results",school_activity:"School activities",exam_report:"Examination report",notice:"School notice",timetable:"Timetable",academic_calendar:"Academic calendar",admissions:"Admissions information",transport:"Transport information",lunch_menu:"Meals / lunch programme",emergency_notice:"Urgent / emergency notice",achievement:"Learner / school achievement",parent_guidance:"Parent guidance",general_information:"General school information",other:"Other"};
+ const types={class_ranking:"Class ranking",fees:"Fees / balances",fee_structure:"Fee structure",fee_statement:"Fee statement",leaving_certificate:"Leaving certificate",games_results:"Games & sports results",school_activity:"School activities",exam_report:"Examination report",notice:"School notice",timetable:"Timetable",academic_calendar:"Academic calendar",admissions:"Admissions information",transport:"Transport information",lunch_menu:"Meals / lunch programme",emergency_notice:"Urgent / emergency notice",achievement:"Learner / school achievement",parent_guidance:"Parent guidance",general_information:"General school information",other:"Other"};
  c.innerHTML=`<div class="pagehero"><div><span class="eyebrow">PARENT COMMUNICATIONS</span><h2>📢 Parents Website Publishing</h2><p>Publish, unpublish and manage all information displayed on the public Parents Website. Unpublishing hides an item without deleting its school record.</p></div></div>
- <div class="card" style="border:1px solid #b9c9e8;background:linear-gradient(135deg,#f5f8ff,#fff)"><h3>🏫 School-wide fee publishing</h3><p class="small">Publish the current official fee structure and individual fee statements for every active learner to their Parents Website. Statements use the existing JengaEdu printable statement, including payment history, balances, school identity and bursar signature.</p><div class="toolbar"><button class="success" onclick="publishAllFeeStatements()">📢 Publish all learners’ fee statements to Parents Website</button><button class="light" onclick="publishOfficialFeeStructure()">📄 Publish official fee structure to website</button></div><p class="small">Publishing updates the Parents Website immediately. You can unpublish each item later from the list below.</p></div><div class="grid"><div class="card"><h3>➕ Publish information</h3><p class="small">Use this for fee updates, activities, games progression, notices and document snapshots.</p>
+ <div class="card" style="border:1px solid #b9c9e8;background:linear-gradient(135deg,#f5f8ff,#fff)"><h3>🏫 School-wide publishing</h3><p class="small">Publish the current official fee structure and individual fee statements for every active learner to their Parents Website. To publish rankings, open Rankings, select an assessment and class, generate the analysis, then choose “Publish This Class Ranking”. Statements use the existing JengaEdu printable statement, including payment history, balances, school identity and bursar signature.</p><div class="toolbar"><button class="success" onclick="publishAllFeeStatements()">📢 Publish all learners’ fee statements to Parents Website</button><button class="light" onclick="publishOfficialFeeStructure()">📄 Publish official fee structure to website</button></div><p class="small">Publishing updates the Parents Website immediately. You can unpublish each item later from the list below.</p></div><div class="grid"><div class="card"><h3>➕ Publish information</h3><p class="small">Use this for fee updates, activities, games progression, notices and document snapshots.</p>
  <label>Category</label><select id="ppType">${Object.entries(types).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select>
  <label>Title</label><input id="ppTitle" placeholder="e.g. County athletics team selected">
  <label>Summary / message</label><textarea id="ppSummary" rows="4" placeholder="Information parents should see"></textarea>
@@ -2429,7 +2429,7 @@ function Rankings(){
   document.getElementById("content").innerHTML=`<div class="card ranking-page">
     <div class="pagehero"><div><h2>Class Ranking & Exam Analysis</h2><p>One-page A4 class performance summary, grade distribution, subject results and intervention priorities.</p></div><span class="badge">A4 Summary</span></div>
     <div class="formgrid no-print">${field("Assessment","rex",exam.id||"","select",db.exams.map(x=>x.id))}${field("Class","rc",c,"select",classes)}</div>
-    <div class="toolbar no-print"><button onclick="renderOverallRanking()">Show Analysis</button><button class="light" onclick="printClassRankingA4()">🖨️ Print Full A4 Ranking</button><button class="success" onclick="downloadRankingPDF()">⬇️ Download Class Ranking (A4 PDF)</button><button class="success" onclick="downloadAllClassRankingsPDF()">⬇️ Download All Class Rankings</button></div>
+    <div class="toolbar no-print"><button onclick="renderOverallRanking()">Show Analysis</button><button class="light" onclick="printClassRankingA4()">🖨️ Print Full A4 Ranking</button><button class="success" onclick="downloadRankingPDF()">⬇️ Download Class Ranking (A4 PDF)</button><button class="success" onclick="downloadAllClassRankingsPDF()">⬇️ Download All Class Rankings</button><button class="success" onclick="publishCurrentClassRanking()">📢 Publish This Class Ranking to Parents Website</button><button class="light" onclick="publishAllClassRankingsToParents()">📢 Publish All Class Rankings</button></div>
     <div id="rankout" style="margin-top:15px"></div>
   </div>`;
   renderOverallRanking();
@@ -2482,6 +2482,47 @@ function renderOverallRanking(){
     <footer class="rk-footer">${esc(db.settings.motto||"STRIVE TO EXCEL")}</footer>
   </div>`;
 }
+async function publishAllClassRankingsToParents(){
+  if(!activeSchool?.id||!cloudUser||!cloudReady){toast('Sign in to the school workspace first');return}
+  const examId=v('rex'),exam=db.exams.find(x=>String(x.id)===String(examId))||{};
+  const currentClass=v('rc');
+  const targetClasses=classes.filter(c=>db.learners.some(l=>l.class===c&&l.status!=='Archived'&&db.marks.some(m=>String(m.learner)===String(l.id)&&String(m.exam)===String(examId))));
+  if(!targetClasses.length){toast('No classes have marks for this assessment');return}
+  if(!confirm(`Publish rankings for ${targetClasses.length} classes to the Parents Website?`))return;
+  let done=0,failed=0;
+  const selector=document.getElementById('rc');
+  for(const className of targetClasses){
+    try{if(selector)selector.value=className;renderOverallRanking();if(await publishCurrentClassRanking())done++;else failed++}catch(error){console.error('Class ranking publish failed',className,error);failed++}
+  }
+  if(selector&&currentClass)selector.value=currentClass;
+  renderOverallRanking();
+  toast(`Published ${done} of ${targetClasses.length} class rankings${failed?`; ${failed} failed`:''}.`);
+}
+
+async function publishCurrentClassRanking(){
+  if(!activeSchool?.id||!cloudUser||!cloudReady){toast('Sign in to the school workspace first');return}
+  const report=document.querySelector('#rankout .ranking-analysis');
+  if(!report){toast('Generate the class ranking first');return}
+  const className=v('rc')||'Class';
+  const exam=db.exams.find(x=>String(x.id)===String(v('rex')))||{};
+  const term=exam.term||db.settings.term||'';
+  const year=exam.year||db.settings.year||new Date().getFullYear();
+  const title=`${className} Class Ranking — ${exam.name||'Assessment'} (${term} ${year})`;
+  try{
+    let css='';
+    try{const response=await fetch('./style.css',{cache:'no-store'});if(response.ok)css=await response.text()}catch(e){console.warn('Could not load stylesheet for ranking snapshot',e)}
+    const printCss=`@page{size:A4 portrait;margin:8mm}html,body{margin:0;padding:0;background:#fff;color:#18223c;font-family:Arial,Helvetica,sans-serif}.ranking-analysis{width:100%;max-width:none;margin:0 auto;padding:5mm;box-sizing:border-box;background:#fff;border:1px solid #cbd5e1;overflow:visible}.rk-banner,.rk-kpis,.rk-top-grid,.rk-bottom-grid{break-inside:avoid}.rk-panel{break-inside:avoid}.rk-learner-table{width:100%;border-collapse:collapse}.rk-learner-table th,.rk-learner-table td{font-size:7px!important;padding:3px!important;border:1px solid #dce2e9}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.ranking-analysis{border:0}}`;
+    const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${css}\n${printCss}</style></head><body>${report.outerHTML}</body></html>`;
+    const {data:existing,error:readError}=await cloud.from('parent_portal_publications').select('id').eq('school_id',activeSchool.id).eq('publication_type','class_ranking').is('learner_id',null).eq('title',title).order('created_at',{ascending:false}).limit(1);
+    if(readError)throw readError;
+    const now=new Date().toISOString();
+    const payload={school_id:activeSchool.id,learner_id:null,publication_type:'class_ranking',title,summary:`Official ${className} ranking for ${exam.name||'assessment'}, ${term} ${year}. Published by the school for parents and guardians.`,document_html:html,content:{class_name:className,assessment:exam.name||'',term,year},is_published:true,published_at:now,unpublished_at:null,updated_at:now,updated_by:cloudUser.id,created_by:cloudUser.id};
+    const result=existing?.length?await cloud.from('parent_portal_publications').update(payload).eq('id',existing[0].id).eq('school_id',activeSchool.id):await cloud.from('parent_portal_publications').insert(payload);
+    if(result.error)throw result.error;
+    toast(`${className} ranking published to the Parents Website.`);return true;
+  }catch(error){console.error('Class ranking publication failed',error);toast('Could not publish class ranking: '+(error.message||'Unknown error'));return false}
+}
+
 function rankingA4FitScale(el){
   // Kept for backwards compatibility. Printing/export now uses one physical A4
   // layout with NO zoom or transform, so the browser cannot shrink the report.
@@ -2984,11 +3025,10 @@ function staffSignatureHTML(role,className="document-staff-signature"){
  return src?`<img class="${className}" src="${esc(src)}" alt="${esc(role)} signature">`:"";
 }
 function schoolIdentityImage(className="fee-doc-crest"){
- // Official print documents must never use the uploaded promotional banner as a logo.
- // Use a clean school-initials mark instead; retain uploaded branding in the on-screen app.
- const words=String(db.settings.school||"SCHOOL").trim().split(/\s+/).filter(Boolean);
- const initials=(words.length>1?words.slice(0,3).map(w=>w[0]):[String(words[0]||"S").slice(0,3)]).join("").toUpperCase();
- return `<div class="${esc(className)} school-print-monogram" role="img" aria-label="${esc(db.settings.school||"School")} monogram">${esc(initials||"SCH")}</div>`;
+ const useNationalSymbol=db.settings.useKenyaCoatOfArms===true;
+ const src=useNationalSymbol?(db.settings.kenyaCrestUrl||KENYA_CREST):(db.settings.logoData||db.settings.logoUrl||"");
+ if(!src)return "";
+ return `<img class="${esc(className)}" src="${esc(src)}" alt="${useNationalSymbol?"Kenya coat of arms":"School logo"}">`;
 }
 function feeStatementForm(){let ls=db.learners.filter(x=>x.status!=="Archived");openModal(`<h2>Fee Statement / Invoice</h2><div class="field"><label>Learner</label><select id="feeStatementLearner">${ls.map(l=>`<option value="${esc(l.id)}">${esc(l.name)} — ${esc(l.adm)} (${esc(l.class)})</option>`).join("")}</select></div><div class="toolbar"><button onclick="downloadFeeStatement()">⬇ Download PDF</button><button class="success" onclick="emailFeeStatement()">✉ Email PDF to Parent</button><button class="light" onclick="printFeeStatement()">🖨 Print</button></div>`)}
 function feeOpeningBalanceForLearner(learner){
