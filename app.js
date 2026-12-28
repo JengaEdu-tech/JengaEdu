@@ -223,7 +223,7 @@ function createFreshSchoolWorkspace(schoolName){
  const fresh=cloneDb(db)||{};
  const collections=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates","teachingSchemes","teachingPlanDocs","recordsOfWork","teachingEvidence","teachingObservations","learnerUnderstanding","teacherSupportPlans"];
  collections.forEach(key=>fresh[key]=[]);
- fresh.settings={school:schoolName||"New School",motto:"",term:"Term 1",year:String(new Date().getFullYear()),phone:"",email:"",schoolType:"Comprehensive",signatures:{}};
+ fresh.settings={school:schoolName||"New School",motto:"",term:"Term 1",year:String(new Date().getFullYear()),phone:"",email:"",schoolType:"Not configured",sectionStructure:{version:1,onboardingComplete:false,enabled:{"ECDE":false,"Primary":false,"Junior":false,"Senior Secondary":false},classes:{"ECDE":["PP1","PP2"],"Primary":["Grade 1","Grade 2","Grade 3","Grade 4","Grade 5","Grade 6"],"Junior":["Grade 7","Grade 8","Grade 9"],"Senior Secondary":["Grade 10","Grade 11","Grade 12"]},teacherAccess:{},parentVisibility:{"ECDE":true,"Primary":true,"Junior":true,"Senior Secondary":true},separateFinance:{},sectionNames:{}},signatures:{}};
  fresh.subjectConfigs={};fresh.subjects=JSON.parse(JSON.stringify(defaultSubjects));
  fresh.fees={byPeriod:{},legacy:{ECDE:{PP1:0,PP2:0},Primary:{},Junior:{}, "Senior Secondary":{}}};
  fresh.timetableMeta={version:3};fresh.schoolControls={grading:{},timetable:{}};
@@ -4238,3 +4238,158 @@ try {
 } catch (e) {
   console.error("Teacher Performance action registration failed:", e);
 }
+
+
+/* ================= JENGAEDU MULTI-SECTION SCHOOL ARCHITECTURE =================
+   Additive controls: one codebase, per-school structure, section-scoped navigation,
+   grade/class availability, teacher section grants and parent publication controls.
+   Existing workspaces are migrated non-destructively; new workspaces start unselected.
+*/
+(function jengaMultiSectionArchitecture(){
+  const SECTION_DEFS = {
+    "ECDE": ["PP1","PP2"],
+    "Primary": ["Grade 1","Grade 2","Grade 3","Grade 4","Grade 5","Grade 6"],
+    "Junior": ["Grade 7","Grade 8","Grade 9"],
+    "Senior Secondary": ["Grade 10","Grade 11","Grade 12"]
+  };
+  const SECTION_PAGE_RULES = {
+    "Senior Secondary": ["AssessmentAnalysis"],
+    "Junior": [],
+    "Primary": [],
+    "ECDE": []
+  };
+  const SECTION_LABELS = Object.keys(SECTION_DEFS);
+  const isPlain = x => !!x && typeof x==="object" && !Array.isArray(x);
+  function ensureStructure(){
+    if(!db || !db.settings) return;
+    if(!isPlain(db.settings.sectionStructure)){
+      // Preserve existing schools' active classes. A brand-new workspace has no active sections.
+      const existing = Array.isArray(db.learners) && db.learners.length
+        ? db.learners.map(x=>String(x.class||x.grade||""))
+        : [];
+      const schoolType = String(db.settings.schoolType||"").toLowerCase();
+      const has = sec => existing.some(c=>SECTION_DEFS[sec].includes(c));
+      const inferred = {
+        "ECDE": has("ECDE") || /ecde|comprehensive/.test(schoolType),
+        "Primary": has("Primary") || /primary|comprehensive/.test(schoolType),
+        "Junior": has("Junior") || /junior|comprehensive/.test(schoolType),
+        "Senior Secondary": has("Senior Secondary") || /secondary|comprehensive/.test(schoolType)
+      };
+      db.settings.sectionStructure = {version:1, onboardingComplete:SECTION_LABELS.some(s=>inferred[s]), enabled:inferred,
+        classes:Object.fromEntries(SECTION_LABELS.map(s=>[s,SECTION_DEFS[s].slice()])),
+        teacherAccess:{}, parentVisibility:{}, separateFinance:{}, sectionNames:{}};
+    }
+    const st=db.settings.sectionStructure;
+    st.version=1;
+    ["enabled","classes","teacherAccess","parentVisibility","separateFinance","sectionNames"].forEach(k=>{if(!isPlain(st[k]))st[k]={}});
+    SECTION_LABELS.forEach(sec=>{
+      if(typeof st.enabled[sec]!=="boolean")st.enabled[sec]=false;
+      if(!Array.isArray(st.classes[sec]))st.classes[sec]=SECTION_DEFS[sec].slice();
+      st.classes[sec]=st.classes[sec].filter(c=>SECTION_DEFS[sec].includes(c));
+      if(!Array.isArray(st.teacherAccess[sec]))st.teacherAccess[sec]=[];
+      if(typeof st.parentVisibility[sec]!=="boolean")st.parentVisibility[sec]=true;
+      if(typeof st.separateFinance[sec]!=="boolean")st.separateFinance[sec]=false;
+    });
+  }
+  function sectionOfClass(c){return SECTION_LABELS.find(sec=>SECTION_DEFS[sec].includes(String(c)))||"Primary";}
+  function sectionEnabled(sec){ensureStructure();return !!db?.settings?.sectionStructure?.enabled?.[sec];}
+  function allowedClasses(){ensureStructure();const st=db.settings.sectionStructure;return SECTION_LABELS.filter(sectionEnabled).flatMap(sec=>st.classes[sec]||[]);}
+  function teacherSections(){
+    ensureStructure();
+    const role=String(currentUser?.role||"").toLowerCase();
+    if(/school_admin|headteacher|principal|deputy_headteacher|superadmin/.test(role)) return SECTION_LABELS.filter(sectionEnabled);
+    const staff=(db.teachers||[]).find(t=>String(t.name||t.fullName||"").toLowerCase()===String(currentUser?.username||"").toLowerCase() || String(t.email||"").toLowerCase()===String(cloudUser?.email||"").toLowerCase());
+    const grants=staff?.sections || staff?.sectionAccess || [];
+    const hasExplicit=grants.length>0 || SECTION_LABELS.some(sec=>db.settings.sectionStructure.teacherAccess[sec].length>0);
+    return SECTION_LABELS.filter(sec=>sectionEnabled(sec) && (!hasExplicit || grants.includes(sec) || db.settings.sectionStructure.teacherAccess[sec].includes(currentUser?.id)));
+  }
+  function renderStructureSettings(){
+    ensureStructure();
+    const st=db.settings.sectionStructure;
+    const card=document.createElement("section");
+    card.className="card jenga-section-architecture";
+    card.innerHTML=`<h2>School structure &amp; section controls</h2>
+      <p>Enable only the sections operated by this institution. Disabled sections are hidden from the workspace and parent portal. Existing learner and academic records are preserved.</p>
+      <div class="grid">${SECTION_LABELS.map(sec=>`<div class="card"><label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" data-section-enable="${esc(sec)}" ${st.enabled[sec]?"checked":""}> ${esc(sec)}</label>
+      <div style="margin-top:10px">${SECTION_DEFS[sec].map(c=>`<label style="display:inline-flex;gap:5px;margin:5px 10px 5px 0"><input type="checkbox" data-section-class="${esc(sec)}" value="${esc(c)}" ${(st.classes[sec]||[]).includes(c)?"checked":""}>${esc(c)}</label>`).join("")}</div>
+      <label style="display:flex;gap:8px;margin-top:10px"><input type="checkbox" data-section-finance="${esc(sec)}" ${st.separateFinance[sec]?"checked":""}> Keep separate financial records</label>
+      <label style="display:flex;gap:8px;margin-top:8px"><input type="checkbox" data-section-parent="${esc(sec)}" ${st.parentVisibility[sec]?"checked":""}> Show this section in parent portal</label></div>`).join("")}</div>
+      <h3>Teacher section access</h3><p>Choose the sections each teacher is authorised to access. If no grants are configured, existing teacher access is preserved.</p>
+      <div class="tablewrap"><table class="table"><thead><tr><th>Teacher</th>${SECTION_LABELS.map(sec=>`<th>${esc(sec)}</th>`).join("")}</tr></thead><tbody>${(db.teachers||[]).map((t,i)=>`<tr><td>${esc(t.name||t.fullName||("Teacher "+(i+1)))}</td>${SECTION_LABELS.map(sec=>`<td><input type="checkbox" data-teacher-section="${i}" value="${esc(sec)}" ${(Array.isArray(t.sections||t.sectionAccess)?(t.sections||t.sectionAccess):[]).includes(sec)?"checked":""}></td>`).join("")}</tr>`).join("")||`<tr><td colspan="5">Add teachers before assigning section access.</td></tr>`}</tbody></table></div>
+      <div class="toolbar"><button type="button" onclick="saveJengaSectionStructure()">Save school structure</button><span class="small">At least one section must be enabled before staff can use academic modules.</span></div>`;
+    const settingsPanel=document.getElementById("content");
+    if(settingsPanel) settingsPanel.appendChild(card);
+  }
+  window.saveJengaSectionStructure=function(){
+    ensureStructure();
+    const st=db.settings.sectionStructure;
+    document.querySelectorAll("[data-section-enable]").forEach(el=>st.enabled[el.dataset.sectionEnable]=el.checked);
+    for(const sec of SECTION_LABELS){
+      const selected=[...document.querySelectorAll("[data-section-class]:checked")].filter(x=>x.dataset.sectionClass===sec).map(x=>x.value);
+      if(st.enabled[sec] && !selected.length){toast(`Select at least one grade/class for ${sec}`);return;}
+      st.classes[sec]=selected;
+      const finance=[...document.querySelectorAll("[data-section-finance]")].find(x=>x.dataset.sectionFinance===sec);
+      const parent=[...document.querySelectorAll("[data-section-parent]")].find(x=>x.dataset.sectionParent===sec);
+      if(finance)st.separateFinance[sec]=finance.checked;
+      if(parent)st.parentVisibility[sec]=parent.checked;
+    }
+    (db.teachers||[]).forEach((t,i)=>{t.sections=[...document.querySelectorAll("[data-teacher-section]:checked")].filter(x=>Number(x.dataset.teacherSection)===i).map(x=>x.value);});
+    if(!SECTION_LABELS.some(sectionEnabled)){toast("Enable at least one school section.");return;}
+    st.onboardingComplete=true;
+    db.settings.schoolType=SECTION_LABELS.filter(sectionEnabled).join(" + ");
+    save();audit("School structure and section controls updated");
+    applyVisibility();show("Settings");toast("School structure saved");
+  };
+  function applyVisibility(){
+    ensureStructure();
+    const enabled=SECTION_LABELS.filter(sectionEnabled);
+    document.querySelectorAll(".sidebar .nav button[data-page]").forEach(btn=>{
+      const page=btn.dataset.page;
+      const rules=SECTION_PAGE_RULES;
+      let visible=true;
+      if(page==="AssessmentAnalysis") visible=enabled.some(s=>["Junior","Senior Secondary","Primary"].includes(s));
+      if(page==="SchoolPortal" || page==="ParentPortalPublishing") visible=true;
+      if(page==="Timetable" || page==="Subjects" || page==="Learners" || page==="Marks" || page==="Exams" || page==="Rankings" || page==="Reports" || page==="Performance" || page==="Attendance") visible=enabled.length>0;
+      btn.style.display=visible?"":"none";
+    });
+    document.querySelectorAll("select").forEach(sel=>{
+      const opts=[...sel.options];
+      if(!opts.some(o=>SECTION_DEFS[sectionOfClass(o.value)]?.includes(o.value)))return;
+      opts.forEach(o=>{if(o.value && SECTION_LABELS.some(sec=>SECTION_DEFS[sec].includes(o.value)))o.hidden=!allowedClasses().includes(o.value);});
+    });
+    const title=document.getElementById("period");
+    if(title && enabled.length) title.title="Enabled sections: "+enabled.join(", ");
+  }
+  const originalShow=window.show;
+  if(typeof originalShow==="function"){
+    window.show=function(page){
+      ensureStructure();
+      const enabled=SECTION_LABELS.filter(sectionEnabled);
+      if(!db.settings.sectionStructure.onboardingComplete && page!=="Settings" && page!=="Billing"){
+        toast("Complete school structure setup in Settings before opening school modules.");return;
+      }
+      if(!enabled.length && page!=="Settings" && page!=="Billing"){toast("No school sections are enabled. Configure the school structure first.");return;}
+      const grants=teacherSections();
+      const role=String(currentUser?.role||"").toLowerCase();
+      if(!/school_admin|headteacher|principal|deputy_headteacher|superadmin/.test(role) && !grants.length && page!=="Dashboard" && page!=="Billing" && page!=="Settings"){
+        toast("Your account has not been assigned access to a school section.");return;
+      }
+      return originalShow.apply(this,arguments);
+    };
+  }
+  const originalSettings=window.Settings;
+  if(typeof originalSettings==="function"){
+    window.Settings=function(){const r=originalSettings.apply(this,arguments);renderStructureSettings();return r;};
+  }
+  document.addEventListener("DOMContentLoaded",()=>{ensureStructure();applyVisibility();});
+  const originalSave=window.save;
+  if(typeof originalSave==="function"){
+    window.save=function(){ensureStructure();return originalSave.apply(this,arguments);};
+  }
+  // Apply on every page render, after the existing renderer has built its controls.
+  if(typeof originalShow==="function"){
+    const wrapped=window.show;
+    window.show=function(){const r=wrapped.apply(this,arguments);setTimeout(applyVisibility,0);return r;};
+  }
+  ensureStructure();
+})();
