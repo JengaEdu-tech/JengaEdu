@@ -1091,7 +1091,7 @@ async function SchoolPortal(){
    <h3>🚌 Published school trips</h3>${eligibleTrips.map(t=>`<article class="card"><span class="badge success">OPEN FOR PARENT PAYMENTS</span><h4>${phase5Escape(t.title)}</h4><p><b>${phase5Escape(t.school_section||'School trip')}</b></p><p>${phase5Escape(t.destination)} · KSh ${Number(t.price_per_learner||0).toLocaleString('en-KE')} per learner</p><p>${phase5Escape(t.description||'')}</p><p><b>Places:</b> ${phase5Escape((t.places_to_visit||[]).join(' · '))}</p><p><b>Departure:</b> ${t.departure_at?new Date(t.departure_at).toLocaleString():'To be confirmed'} · <b>Return:</b> ${t.return_at?new Date(t.return_at).toLocaleString():'To be confirmed'}</p><p><b>Vehicle:</b> ${phase5Escape(t.vehicle_registration||'To be confirmed')} · <b>Teacher:</b> ${phase5Escape(t.teacher_in_charge)}</p>${t.vehicle_lat&&t.vehicle_lng?`<p><b>Last vehicle location shared:</b> <a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps?q=${Number(t.vehicle_lat)},${Number(t.vehicle_lng)}">View on map</a> · ${t.location_updated_at?new Date(t.location_updated_at).toLocaleString():''}</p>`:''}${parentPaymentFormHTML(l,'trip',t,settings,collectors||[])}</article>`).join('')||'<p class="small">No trips have been published for this learner.</p>'}
    <h3>Payment history</h3><div class="tablewrap"><table class="table"><thead><tr><th>Date</th><th>Purpose</th><th>Amount</th><th>M-Pesa code</th><th>Status</th><th>Receipt</th></tr></thead><tbody>${historyRows||'<tr><td colspan="6">No parent payments submitted yet.</td></tr>'}</tbody></table></div>
    <h3>Published school information</h3>
-   ${list.map(p=>`<article class="card"><span class="badge success">PUBLISHED</span><h3>${phase5Escape(p.title)}</h3><p>${phase5Escape(p.summary||"")}</p>${p.document_html?`<iframe class="parent-published-document" sandbox="" title="Published school document" srcdoc="${phase5Escape(p.document_html)}" style="width:100%;min-height:760px;border:1px solid #dbe3ef;border-radius:10px;background:#fff"></iframe><button class="light" onclick="printParentPublishedDocument(this)">Print / Save PDF</button>`:""}<small>${phase5Escape(p.publication_type)} · ${p.published_at?new Date(p.published_at).toLocaleDateString():""}</small></article>`).join("")||'<p class="small">The school has not published any updates for this learner yet.</p>'}
+   ${list.map(p=>`<article class="card parent-download-card"><div class="parent-download-heading"><span class="badge success">AVAILABLE</span><span class="parent-document-type">${parentPublicationTypeLabel(p.publication_type)}</span></div><h3>${phase5Escape(p.title)}</h3><p>${phase5Escape(p.summary||"")}</p><div class="parent-document-meta"><span>Published: ${p.published_at?new Date(p.published_at).toLocaleDateString("en-GB"):"Date not available"}</span><span>${p.document_html?"Official document":"School information"}</span></div>${p.document_html?`<details class="parent-document-preview"><summary>Preview document</summary><iframe class="parent-published-document" sandbox="" title="${phase5Escape(p.title)}" srcdoc="${phase5Escape(p.document_html)}"></iframe></details><button class="button primary parent-download-button" type="button" onclick="downloadParentPublishedDocument(this)">⬇ Download / Save as PDF</button><small class="parent-download-help">Opens the official A4 document. Choose “Save as PDF” in your browser's print options.</small>`:""}</article>`).join("")||'<p class="small">The school has not published any updates for this learner yet.</p>'}
   </div>`);
  }
  c.innerHTML=`<div class="pagehero"><div><h2>🎓 Parent & Learner Portal</h2><p>View school updates, pay school fees and trips, track verification and download official payment receipts.</p></div></div>${sections.join("")}`;
@@ -1100,11 +1100,16 @@ async function requestParentDocument(learnerId,type){
  const message=type==="leaving_certificate"?"Please prepare my child's leaving certificate and publish it on the Parents Website.":"Please prepare and publish my child's fee statement.";
  const {data,error}=await cloud.rpc("create_parent_portal_request",{p_school_id:activeSchool.id,p_learner_id:learnerId,p_request_type:type,p_message:message});
  if(error){toast("Request could not be submitted: "+error.message);return;}toast("Request sent to the school. The school will receive it in Parents Website Publishing.");}
-function printParentPublishedDocument(button){
- const frame=button?.previousElementSibling;if(!frame)return;
- const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print this document");return;}
- w.document.write(`<!doctype html><html><head><title>JengaEdu Parent Document</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:Arial,sans-serif;margin:18mm;color:#17233f}@media print{@page{size:A4;margin:15mm}}</style></head><body>${frame.srcdoc}<script>window.onload=()=>window.print()<\\/script></body></html>`);w.document.close();
+function parentPublicationTypeLabel(type){const labels={fee_structure:"Official fee structure",fee_statement:"Learner fee statement",fee_receipt:"Official payment receipt",examination_report:"Examination report",leaving_certificate:"Leaving certificate",teacher_contacts:"Teachers and subjects",class_timetable:"Class timetable",games_results:"Sports and games results",school_activity:"School activities",school_notice:"School notice",school_calendar:"School calendar",transport_trip:"School trip information"};return labels[String(type||"").toLowerCase()]||String(type||"School information").replace(/[_-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase());}
+function downloadParentPublishedDocument(button){
+ const card=button?.closest(".parent-download-card");const frame=card?.querySelector("iframe.parent-published-document");if(!frame?.srcdoc)return toast("The published document preview is not available.");
+ const w=window.open("about:blank","_blank");if(!w)return toast("Allow pop-ups to download or print this document.");
+ let html=String(frame.srcdoc);const autoPrint="<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),350));<\/script>";
+ if(/<\/body>/i.test(html))html=html.replace(/<\/body>/i,autoPrint+"</body>");else html+=autoPrint;
+ w.document.open();w.document.write(html);w.document.close();
 }
+function printParentPublishedDocument(button){return downloadParentPublishedDocument(button);}
+
 
 let currentPage="Dashboard";
 
@@ -1238,9 +1243,9 @@ async function publishAllFeeStatements(){
    const prior=(existing||[]).find(x=>String(x.learner_id)===String(learner.id));
    const result=prior?await cloud.from("parent_portal_publications").update(payload).eq("id",prior.id).eq("school_id",activeSchool.id):await cloud.from("parent_portal_publications").insert(payload);
    if(result.error)throw result.error;
-   const {data:check,error:checkError}=await cloud.from("parent_portal_publications").select("id,is_published,publication_type,learner_id").eq("school_id",activeSchool.id).eq("learner_id",learnerId).eq("publication_type","games_results").eq("is_published",true).limit(1);
+   const {data:check,error:checkError}=await cloud.from("parent_portal_publications").select("id,is_published,publication_type,learner_id").eq("school_id",activeSchool.id).eq("learner_id",String(learner.id)).eq("publication_type","fee_statement").eq("is_published",true).limit(1);
    if(checkError)throw checkError;
-   if(!check?.length)throw new Error("Publication write returned no confirmed published record.");
+   if(!check?.length)throw new Error("Fee statement publication was not confirmed.");
    published++;
   }catch(e){console.error("Fee statement publication failed",learner?.adm,e);failed++;}
  }
@@ -3177,8 +3182,8 @@ function feeStatementHTML(id){
  let due=feeFor(l.class),opening=feeOpeningBalanceForLearner(l),ps=feePeriodPaymentsForLearner(l.id),paid=ps.reduce((s,p)=>s+Number(p.amount||0),0),totalDue=opening+due,bal=Math.max(0,totalDue-paid);
  const fmtDate=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?esc(value||"—"):d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})};
  let rows=ps.map((p,i)=>`<tr><td>${i+1}</td><td>${fmtDate(p.date)}</td><td>${esc(p.receipt||"—")}</td><td>${esc(p.method||"—")}</td><td>KSh ${Number(p.amount||0).toLocaleString()}</td></tr>`).join("");
- return `<article class="a4-document tinet-invoice">
- <header class="invoice-head">${schoolIdentityImage("fee-doc-crest")}<div class="invoice-brand"><h1>${esc(db.settings.school||"SCHOOL")}</h1><p>REPUBLIC OF KENYA · ${esc(db.settings.phone||"")} ${esc(db.settings.email||"")}</p></div><div class="invoice-title">OFFICIAL FEE STATEMENT</div></header>
+ return `<article class="a4-document tinet-invoice jenga-official-fee-document">
+ <header class="invoice-head jenga-fee-letterhead"><div class="jenga-fee-identity">${schoolIdentityImage("fee-doc-crest")}<div class="invoice-brand"><div class="jenga-fee-country">REPUBLIC OF KENYA</div><h1>${esc(db.settings.school||activeSchool?.name||"SCHOOL")}</h1><p>${[db.settings.address,db.settings.phone,db.settings.email].filter(Boolean).map(x=>esc(x)).join(" · ")}</p>${db.settings.motto?`<p class="jenga-fee-motto">${esc(db.settings.motto)}</p>`:""}</div></div><div class="invoice-title">OFFICIAL FEE STATEMENT</div></header>
  <div class="invoice-meta"><span><b>Invoice No:</b> INV-${esc(db.settings.year)}-${esc(l.adm||l.id)}</span><span><b>Date:</b> ${fmtDate(new Date())}</span><span><b>Term:</b> ${esc(db.settings.term)} ${esc(String(db.settings.year))}</span></div>
  <div class="invoice-learner">${l.photoData?`<span class="invoice-learner-photo-wrap"><img class="invoice-learner-photo" src="${esc(l.photoData)}" alt="Learner photograph"></span>`:""}<span><b>Name:</b> ${esc(l.name)}</span><span><b>Class:</b> ${esc(l.class)}</span><span><b>Adm No:</b> ${esc(l.adm)}</span><span><b>Assessment No:</b> ${esc(l.assessmentNo||"—")}</span></div>
  <h3 class="invoice-section-title">SCHOOL FEES</h3><table class="invoice-fees-table"><colgroup><col style="width:12%"><col style="width:58%"><col style="width:30%"></colgroup><thead><tr><th>No.</th><th>Description</th><th>Amount</th></tr></thead><tbody><tr><td>1</td><td>Opening balance from previous academic periods</td><td>KSh ${opening.toLocaleString()}</td></tr><tr><td>2</td><td>${esc(db.settings.term)} ${esc(String(db.settings.year))} School Fees</td><td>KSh ${due.toLocaleString()}</td></tr><tr><td colspan="2"><b>Total amount due</b></td><td><b>KSh ${totalDue.toLocaleString()}</b></td></tr></tbody></table>
@@ -3186,17 +3191,28 @@ function feeStatementHTML(id){
  <div class="invoice-totals"><p>Opening Balance: <b>KSh ${opening.toLocaleString()}</b></p><p>Current Period Fees: <b>KSh ${due.toLocaleString()}</b></p><p>Total Paid This Period: <b>KSh ${paid.toLocaleString()}</b></p><h2>Balance Outstanding: KSh ${bal.toLocaleString()}</h2></div>
  <div class="invoice-signatures"><span>Prepared by: ____________________</span><span>${staffSignatureHTML("bursar")}<b>Bursar</b><br>Signature: ____________________</span></div><footer class="invoice-school-motto">${esc(db.settings.motto||"")}</footer></article>`;
 }
-async function downloadFeeStatement(){let id=document.getElementById("feeStatementLearner")?.value;if(!id)return toast("Select a learner");let l=db.learners.find(x=>String(x.id)===String(id));closeModal();await downloadPrintableDocument(feeStatementHTML(id),`Fee-Statement-${l.adm}-${db.settings.term}-${db.settings.year}.pdf`,"portrait")}
-function printFeeStatement(){let id=document.getElementById("feeStatementLearner")?.value;if(!id)return toast("Select a learner");let l=db.learners.find(x=>String(x.id)===String(id));const html=feeStatementHTML(id);closeModal();openReportStyleA4PrintWindow(html,`Fee Statement - ${l.name}`,"portrait")}
-function feeStructureHTML(){return `<article class="a4-document fee-structure-sheet">
- <header class="prhead">${schoolIdentityImage("fee-doc-crest")}<div class="prschool">${esc(db.settings.school||"SCHOOL")}</div><div class="prmeta">REPUBLIC OF KENYA</div><div class="prsubtitle">OFFICIAL FEE STRUCTURE</div><div class="prmeta">${esc(db.settings.term)} ${esc(String(db.settings.year))}</div></header>
- <div class="fee-structure-intro"><b>Approved school fees by class</b><span>Academic period: ${esc(db.settings.term)} ${esc(String(db.settings.year))}</span></div>
+async function downloadOfficialFeeDocument(html,filename){
+ const markup=String(html||"").trim();if(!markup)return toast("The official document could not be generated.");
+ if(typeof html2pdf!=="function"){toast("PDF library unavailable. Use Print / Save as PDF instead.");return openReportStyleA4PrintWindow(markup,filename||"Official school fee document","portrait");}
+ const holder=document.createElement("div");holder.className="jenga-fee-pdf-stage";holder.style.cssText="position:fixed;left:0;top:0;width:190mm;z-index:-1;opacity:1;pointer-events:none;background:#fff";holder.innerHTML=markup;
+ const node=holder.firstElementChild||holder;document.body.appendChild(holder);
+ try{
+  await html2pdf().set({margin:[8,8,8,8],filename:String(filename||"JengaEdu-Official-Fee-Document.pdf"),image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,useCORS:true,allowTaint:false,backgroundColor:"#ffffff",logging:false},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr","thead",".invoice-meta",".invoice-learner",".invoice-totals",".invoice-signatures",".fee-structure-sign"]}}).from(node).save();
+  toast("Official A4 PDF downloaded.");return true;
+ }catch(error){console.error("Official fee PDF export failed",error);toast("PDF download failed. Use Print / Save as PDF instead.");return false;}
+ finally{holder.remove();}
+}
+async function downloadFeeStatement(){let id=document.getElementById("feeStatementLearner")?.value;if(!id)return toast("Select a learner");let l=db.learners.find(x=>String(x.id)===String(id));closeModal();await downloadOfficialFeeDocument(feeStatementHTML(id),`Fee-Statement-${l.adm}-${db.settings.term}-${db.settings.year}.pdf`)}
+function printFeeStatement(){let id=document.getElementById("feeStatementLearner")?.value;if(!id)return toast("Select a learner");let l=db.learners.find(x=>String(x.id)===String(id));const html=feeStatementHTML(id);closeModal();openPrintableWindow(html,`Fee Statement - ${l.name}`,"portrait")}
+function feeStructureHTML(){return `<article class="a4-document fee-structure-sheet jenga-official-fee-document">
+ <header class="prhead jenga-fee-letterhead"><div class="jenga-fee-identity">${schoolIdentityImage("fee-doc-crest")}<div class="jenga-fee-school-identity"><div class="jenga-fee-country">REPUBLIC OF KENYA</div><div class="prschool">${esc(db.settings.school||activeSchool?.name||"SCHOOL")}</div><div class="jenga-fee-contact">${[db.settings.address,db.settings.phone,db.settings.email].filter(Boolean).map(x=>esc(x)).join(" · ")}</div>${db.settings.motto?`<div class="jenga-fee-motto">${esc(db.settings.motto)}</div>`:""}</div></div><div class="prsubtitle">OFFICIAL FEE STRUCTURE</div><div class="prmeta">${esc(db.settings.term)} ${esc(String(db.settings.year))}</div></header>
+ <div class="fee-structure-intro"><b>Approved school fees by class / grade</b><span>Academic period: ${esc(db.settings.term)} ${esc(String(db.settings.year))}</span></div>
  <table class="fee-structure-table"><colgroup><col style="width:14%"><col style="width:48%"><col style="width:38%"></colgroup><thead><tr><th>No.</th><th>Class / Grade</th><th>Fee Payable (KSh)</th></tr></thead><tbody>${classes.map((c,i)=>`<tr><td>${i+1}</td><td>${esc(c)}</td><td>KSh ${feeFor(c).toLocaleString()}</td></tr>`).join("")}</tbody></table>
  <p class="fee-structure-note">This fee structure is applicable to the stated academic period only. Please contact the school office for clarification.</p>
  <div class="fee-structure-sign"><span>${staffSignatureHTML("bursar")}Prepared by: __________________________</span><span>${staffSignatureHTML("headteacher")}${esc(schoolHeadDesignation())} Approval: __________________________</span></div>
  </article>`}
-async function downloadFeeStructure(){await downloadPrintableDocument(feeStructureHTML(),`Fee-Structure-${db.settings.term}-${db.settings.year}.pdf`,"portrait")}
-function printFeeStructure(){openReportStyleA4PrintWindow(feeStructureHTML(),"Fee Structure","portrait")}
+async function downloadFeeStructure(){await downloadOfficialFeeDocument(feeStructureHTML(),`Fee-Structure-${db.settings.term}-${db.settings.year}.pdf`)}
+function printFeeStructure(){openPrintableWindow(feeStructureHTML(),"Fee Structure","portrait")}
 function localDateInputValue(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`}
 function certificateDate(value){if(!value)return "—";const d=new Date(value+(/T/.test(value)?"":"T00:00:00"));return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"})}
 function leavingCertificateForm(id=""){
