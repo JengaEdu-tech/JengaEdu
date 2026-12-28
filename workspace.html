@@ -36,6 +36,11 @@
   <link rel="stylesheet" href="jengaedu-v7.css?v=20261224-competition">
   <link rel="stylesheet" href="jengaedu-v10-premium.css?v=20261226-v10-premium">
   <style>button,a,[role="button"],input,select,textarea{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.58}.tablewrap{max-width:100%;-webkit-overflow-scrolling:touch}.toolbar button{min-height:40px;pointer-events:auto}</style>
+
+<style>
+.jenga-top-actions{align-items:flex-start;gap:10px}.jenga-global-search{position:relative;width:min(460px,52vw);min-width:220px;z-index:80}.jenga-global-search input{width:100%;min-height:42px;border:1px solid #cbd5e1;border-radius:12px;padding:10px 14px;background:#fff;color:#17233f;font:inherit;box-shadow:0 2px 8px #17233f0d}.jenga-search-results{position:absolute;top:calc(100% + 7px);left:0;right:0;max-height: min(65vh,520px);overflow:auto;background:#fff;border:1px solid #dbe3ef;border-radius:14px;box-shadow:0 18px 44px #10234a25;padding:6px}.jenga-search-result{display:grid;grid-template-columns:1fr;gap:2px;width:100%;text-align:left;border:0;border-radius:9px;background:#fff;color:#17233f;padding:10px 12px;cursor:pointer}.jenga-search-result:hover,.jenga-search-result:focus{background:#eef4ff;outline:0}.jenga-search-result strong{font-size:14px}.jenga-search-result small{color:#64748b}.jenga-search-kind{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#3158a5}.jenga-search-empty{padding:14px;color:#64748b;font-size:13px}@media(max-width:760px){.jenga-top-actions{width:100%;flex-wrap:wrap}.jenga-global-search{width:100%;min-width:0;order:-1}.jenga-top-actions>button{flex:1}.jenga-search-results{max-height:55vh}}
+</style>
+
 </head>
 <body>
   <!-- ================= LOGIN ================= -->
@@ -240,7 +245,8 @@
           <div id="period" class="small">Current academic period</div>
           <div class="small workspace-tagline">Your school workspace • Secure, connected and term-aware</div>
         </div>
-        <div class="toolbar no-print">
+        <div class="toolbar no-print jenga-top-actions">
+          <div class="jenga-global-search"><input id="jengaWorkspaceSearch" type="search" placeholder="Search learners, teachers, classes, subjects or modules…" aria-label="Search the school workspace" oninput="jengaSearchRender()" onkeydown="jengaSearchKeydown(event)" autocomplete="off"><div id="jengaSearchResults" class="jenga-search-results" hidden></div></div>
           <button class="light" onclick="backup()">💾 Backup</button>
           <button onclick="window.print()">🖨️ Print</button>
         </div>
@@ -262,7 +268,7 @@
   </div>
   <div id="toast" class="toast"></div>
 
-  <script src="app.js?v=20261228-teaching-actions-repair-v3"></script>
+  <script src="app.js?v=20261228-teacher-parent-search-upgrade-v1"></script>
   <script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Offline cache unavailable",e)));}</script>
   <script>
     function jengaMobileNavigate(page, button) {

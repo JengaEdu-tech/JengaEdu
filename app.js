@@ -1167,9 +1167,9 @@ async function ParentsWebsitePublishing(){
  if(!cloudReady||!cloudUser||!schoolId){c.innerHTML='<div class="card"><h2>Parents Website Publishing</h2><p>Sign in to an active school workspace first.</p></div>';return;}
  const {data:pubs,error:pe}=await cloud.from("parent_portal_publications").select("*").eq("school_id",schoolId).order("created_at",{ascending:false});
  if(pe){c.innerHTML=`<div class="card"><h2>Parents Website Publishing</h2><p class="error">${esc(pe.message)}</p><p>Apply the parents website publishing migration in Supabase before using this page.</p></div>`;return;}
- const types={class_ranking:"Class ranking",fees:"Fees / balances",fee_structure:"Fee structure",fee_statement:"Fee statement",leaving_certificate:"Leaving certificate",games_results:"Games & sports results",school_activity:"School activities",exam_report:"Examination report",notice:"School notice",timetable:"Timetable",academic_calendar:"Academic calendar",admissions:"Admissions information",transport:"Transport information",lunch_menu:"Meals / lunch programme",emergency_notice:"Urgent / emergency notice",achievement:"Learner / school achievement",parent_guidance:"Parent guidance",general_information:"General school information",other:"Other"};
+ const types={class_ranking:"Class ranking",fees:"Fees / balances",fee_structure:"Fee structure",fee_statement:"Fee statement",leaving_certificate:"Leaving certificate",games_results:"Games & sports results",school_activity:"School activities",exam_report:"Examination report",notice:"School notice",timetable:"Timetable",class_timetable:"Class timetable",teacher_contacts:"Teacher contacts & subjects taught",academic_calendar:"Academic calendar",admissions:"Admissions information",transport:"Transport information",lunch_menu:"Meals / lunch programme",emergency_notice:"Urgent / emergency notice",achievement:"Learner / school achievement",parent_guidance:"Parent guidance",general_information:"General school information",other:"Other"};
  c.innerHTML=`<div class="pagehero"><div><span class="eyebrow">PARENT COMMUNICATIONS</span><h2>📢 Parents Website Publishing</h2><p>Publish, unpublish and manage all information displayed on the public Parents Website. Unpublishing hides an item without deleting its school record.</p></div></div>
- <div class="card" style="border:1px solid #b9c9e8;background:linear-gradient(135deg,#f5f8ff,#fff)"><h3>🏫 School-wide publishing</h3><p class="small">Publish the current official fee structure and individual fee statements for every active learner to their Parents Website. To publish rankings, open Rankings, select an assessment and class, generate the analysis, then choose “Publish This Class Ranking”. Statements use the existing JengaEdu printable statement, including payment history, balances, school identity and bursar signature.</p><div class="toolbar"><button class="success" onclick="publishAllFeeStatements()">📢 Publish all learners’ fee statements to Parents Website</button><button class="light" onclick="publishOfficialFeeStructure()">📄 Publish official fee structure to website</button></div><p class="small">Publishing updates the Parents Website immediately. You can unpublish each item later from the list below.</p></div><div class="grid"><div class="card"><h3>➕ Publish information</h3><p class="small">Use this for fee updates, activities, games progression, notices and document snapshots.</p>
+ <div class="card" style="border:1px solid #b9c9e8;background:linear-gradient(135deg,#f5f8ff,#fff)"><h3>🏫 School-wide publishing</h3><p class="small">Publish the current official fee structure and individual fee statements for every active learner to their Parents Website. To publish rankings, open Rankings, select an assessment and class, generate the analysis, then choose “Publish This Class Ranking”. Statements use the existing JengaEdu printable statement, including payment history, balances, school identity and bursar signature.</p><div class="toolbar"><button class="success" onclick="publishAllFeeStatements()">📢 Publish all learners’ fee statements to Parents Website</button><button class="light" onclick="publishOfficialFeeStructure()">📄 Publish official fee structure to website</button><button class="success" onclick="publishTeacherContactsToParents()">👩‍🏫 Publish teacher contacts &amp; subjects</button><button class="light" onclick="publishClassTimetablePrompt()">📅 Publish class timetable</button></div><p class="small">Publishing updates the Parents Website immediately. You can unpublish each item later from the list below.</p></div><div class="grid"><div class="card"><h3>➕ Publish information</h3><p class="small">Use this for fee updates, activities, games progression, notices and document snapshots.</p>
  <label>Category</label><select id="ppType">${Object.entries(types).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select>
  <label>Title</label><input id="ppTitle" placeholder="e.g. County athletics team selected">
  <label>Summary / message</label><textarea id="ppSummary" rows="4" placeholder="Information parents should see"></textarea>
@@ -1227,6 +1227,51 @@ async function publishOfficialFeeStructure(){
  const result=existing?.length?await cloud.from("parent_portal_publications").update(payload).eq("id",existing[0].id).eq("school_id",activeSchool.id):await cloud.from("parent_portal_publications").insert(payload);
  if(result.error)return toast("Fee structure publication failed: "+result.error.message);
  toast("Official fee structure published to the Parents Website.");ParentsWebsitePublishing();
+}
+
+function parentPublicationHtmlShell(title,body){return `<!doctype html><html><head><meta charset="utf-8"><style>body{font:14px Arial,sans-serif;color:#17233f;margin:20px}h1,h2{text-align:center;color:#17366e}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#eaf1ff}.muted{color:#64748b;font-size:12px}.schoolhead{text-align:center;border-bottom:3px double #17366e;padding-bottom:12px;margin-bottom:16px}</style></head><body><header class="schoolhead"><h1>${esc(db.settings.school||activeSchool?.name||'School')}</h1><p>${esc(db.settings.motto||'')}</p><p>${esc(db.settings.term||'')} ${esc(db.settings.year||'')}</p></header><h2>${esc(title)}</h2>${body}<p class="muted">Official information published by ${esc(db.settings.school||'the school')} through JengaEdu Parent Results Portal.</p></body></html>`;}
+async function parentUpsertSchoolPublication(type,title,summary,html,content={},refresh=true){
+ if(!cloudReady||!cloudUser||!activeSchool?.id){toast('Sign in to the active school workspace first.');return false;}
+ const {data:existing,error:readError}=await cloud.from('parent_portal_publications').select('id').eq('school_id',activeSchool.id).eq('publication_type',type).eq('title',title).is('learner_id',null).order('created_at',{ascending:false}).limit(1);
+ if(readError){toast('Could not check existing publication: '+readError.message);return false;}
+ const payload={school_id:activeSchool.id,learner_id:null,publication_type:type,title,summary,document_html:html,content,is_published:true,published_at:new Date().toISOString(),unpublished_at:null,updated_at:new Date().toISOString(),updated_by:cloudUser.id,created_by:cloudUser.id};
+ const result=existing?.length?await cloud.from('parent_portal_publications').update(payload).eq('id',existing[0].id).eq('school_id',activeSchool.id):await cloud.from('parent_portal_publications').insert(payload);
+ if(result.error){toast('Publication failed: '+result.error.message);return false;}
+ if(refresh){toast(`${title} published to the Parent Results Portal.`);ParentsWebsitePublishing();}
+ return true;
+}
+
+async function publishTeacherContactsToParents(){
+ const loads=(db.teacherLoads||[]).filter(x=>x.active!==false),teachers=(db.teachers||[]).filter(t=>t.status!=='Archived');
+ if(!teachers.length)return toast('Add teacher profiles before publishing the teacher directory.');
+ const classNames=[...new Set((db.learners||[]).map(l=>String(l.class||'').trim()).concat(loads.map(x=>String(x.class||'').trim()),teachers.flatMap(t=>String(t.classes||'').split(',').map(x=>x.trim())),(classes||[])).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ if(!classNames.length)return toast('Add classes or teaching assignments before publishing teacher contacts.');
+ let published=0;
+ for(const className of classNames){
+  const relevant=teachers.map(t=>{const assigned=loads.filter(x=>String(x.teacherId)===String(t.id)&&String(x.class||'').toLowerCase()===className.toLowerCase());const declared=String(t.classes||'').split(',').map(x=>x.trim().toLowerCase()).includes(className.toLowerCase());if(!assigned.length&&!declared)return null;const subjects=[...new Set(assigned.map(x=>x.subject).concat(assigned.length?[]:String(t.subjects||'').split(',').map(x=>x.trim()).filter(Boolean)))];return {teacher:t,subjects};}).filter(Boolean);
+  if(!relevant.length)continue;
+  const rows=relevant.map(({teacher:t,subjects})=>`<tr><td>${esc(t.name||'')}</td><td>${esc(t.role||'Teacher')}</td><td>${esc(subjects.join(', ')||'Not specified')}</td><td>${esc(t.phone||'Not provided')}</td></tr>`).join('');
+  const html=parentPublicationHtmlShell(`TEACHER CONTACTS & SUBJECTS — ${className}`,`<p>Teachers assigned to ${esc(className)} and the subjects they teach. Parents and guardians may use the contacts below for school-related communication during appropriate school hours.</p><table><thead><tr><th>Teacher</th><th>Role</th><th>Subjects taught in this class</th><th>Contact</th></tr></thead><tbody>${rows}</tbody></table>`);
+  const result=await parentUpsertSchoolPublication('teacher_contacts',`Teacher Contacts & Subjects — ${className} — ${db.settings.year}`,`Teacher contacts and subject assignments for ${className}. Visible only to parents whose verified learner is in this class.`,html,{class_name:className,year:String(db.settings.year),term:db.settings.term,record_count:relevant.length},false);
+  if(result)published++;
+ }
+ if(!published)return toast('No teachers are assigned to the classes in this school. Add teaching assignments first.');
+ toast(`Teacher contacts and subjects published for ${published} class(es).`);ParentsWebsitePublishing();
+}
+function publishClassTimetablePrompt(){
+ const list=[...new Set((db.timetable||[]).filter(x=>String(x.year||db.settings.year)===String(db.settings.year)&&(!x.term||x.term===db.settings.term)).map(x=>x.class).filter(Boolean))];
+ if(!list.length)return toast('No saved timetable found for the current academic period. Generate and save a class timetable first.');
+ openModal(`<h2>Publish class timetable to parents</h2><p class="small">Parents will only see the timetable matching their learner’s class.</p><div class="field"><label>Class / stream</label><select id="ppTimetableClass">${list.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div><div class="toolbar"><button class="success" onclick="publishSelectedClassTimetable()">Publish timetable</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`);
+}
+async function publishSelectedClassTimetable(){
+ const c=document.getElementById('ppTimetableClass')?.value;if(!c)return toast('Choose a class.');
+ const rows=(db.timetable||[]).filter(x=>x.class===c&&String(x.year||db.settings.year)===String(db.settings.year)&&(!x.term||x.term===db.settings.term));
+ if(!rows.length)return toast('No saved lessons found for this class and academic period.');
+ const dayOrder=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+ const daysPresent=[...new Set(rows.map(x=>x.day))].sort((a,b)=>dayOrder.indexOf(a)-dayOrder.indexOf(b));
+ const body=daysPresent.map(day=>{const lessons=rows.filter(x=>x.day===day).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));return `<h3>${esc(day)}</h3><table><thead><tr><th>Time</th><th>Subject</th><th>Teacher</th><th>Room</th></tr></thead><tbody>${lessons.map(x=>`<tr><td>${esc(x.time||'')}</td><td>${esc(x.subject||'')}</td><td>${esc(x.teacher||teacherNameById(x.teacherId))}</td><td>${esc(x.room||'')}</td></tr>`).join('')}</tbody></table>`}).join('');
+ const html=parentPublicationHtmlShell(`${c.toUpperCase()} CLASS TIMETABLE`,body);
+ closeModal();return parentUpsertSchoolPublication('class_timetable',`Class Timetable — ${c} — ${db.settings.term} ${db.settings.year}`,`Official timetable for ${c}. Visible only to parents whose verified learner is in this class.`,html,{class_name:c,term:db.settings.term,year:String(db.settings.year),lesson_count:rows.length});
 }
 
 async function saveParentPublication(){
@@ -1718,6 +1763,33 @@ async function teachingReview(id){if(!teachingCanSupervise())return toast('You a
 async function teachingSetVerification(id,status){if(!teachingCanSupervise())return toast('You are not authorised to verify teaching records.');if(!['verified','returned'].includes(status))return toast('Invalid review action.');const x=(db.recordsOfWork||[]).find(r=>r.id===id);if(!x)return toast('Teaching record was not found. Refresh and try again.');x.status=status;x.reviewComment=document.getElementById('twReviewComment')?.value?.trim()||'';x.reviewedBy=cloudUser?.id||'';x.reviewedByName=currentUser?.username||'School supervisor';x.reviewedAt=new Date().toISOString();const e=(db.teachingEvidence||[]).find(z=>z.recordId===id);if(e){e.verificationStatus=status;e.verifiedBy=x.reviewedByName;e.supervisorComment=x.reviewComment;}await save();audit(`Daily teaching record ${status}: ${x.teacherName}`);closeModal();TeacherPerformance();toast(status==='verified'?'Record verified and TPAD evidence updated':'Record returned for correction');}
 function teachingPrintRecord(id){const x=(db.recordsOfWork||[]).find(r=>r.id===id);if(!x)return;const w=window.open('','_blank');if(!w)return toast('Allow pop-ups to print');w.document.write(`<html><head><title>Daily Record of Work</title><style>body{font:14px Arial;padding:28px;color:#17233f}h1,h2{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #94a3b8;padding:9px;text-align:left;vertical-align:top}.muted{color:#64748b}</style></head><body><h1>${esc(db.settings.school)}</h1><h2>DAILY RECORD OF WORK</h2><p>Date: ${esc(x.date)} | Term: ${esc(x.term)} ${esc(x.year)}</p><table>${[['Teacher',x.teacherName],['Class / Subject',x.className+' / '+x.subject],['Strand / Sub-strand',x.strand+' / '+x.substrand],['Planned work',x.plannedWork],['Actual work covered',x.actualWork],['Learning outcomes',x.outcomes],['Learner activities',x.activities],['Lesson status',x.lessonStatus],['Challenges',x.challenges],['Next lesson',x.nextAction],['Supervisor comment',x.reviewComment],['Verification status',x.status]].map(a=>`<tr><th>${esc(a[0])}</th><td>${esc(a[1]||'—')}</td></tr>`).join('')}</table><p class="muted">Generated by JengaEdu · ${new Date().toLocaleString()}</p><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();}
 function teachingPrintRegister(){const rows=teachingMyRecords().map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.teacherName)}</td><td>${esc(x.className)}</td><td>${esc(x.subject)}</td><td>${esc(x.strand)}</td><td>${esc(x.actualWork)}</td><td>${esc(x.status)}</td></tr>`).join('');const w=window.open('','_blank');if(!w)return toast('Allow pop-ups to print');w.document.write(`<html><head><title>Records of Work Register</title><style>body{font:11px Arial;padding:20px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #64748b;padding:6px;text-align:left}</style></head><body><h1>${esc(db.settings.school)}</h1><h2>TEACHER RECORDS OF WORK REGISTER</h2><p>${esc(db.settings.term)} ${esc(db.settings.year)}</p><table><tr><th>Date</th><th>Teacher</th><th>Class</th><th>Subject</th><th>Strand</th><th>Actual work covered</th><th>Status</th></tr>${rows}</table><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();}
+
+/* ---------- Unified workspace search (modules + school records) ---------- */
+function jengaSearchIndex(){
+ const items=[];
+ document.querySelectorAll('.sidebar .nav button[data-page]').forEach(b=>{const page=b.dataset.page;if(page)items.push({kind:'Module',title:b.innerText.replace(/^[^A-Za-z0-9]+/, '').trim(),detail:'Open module',page});});
+ (db.learners||[]).filter(x=>!['Archived','Deleted','Alumni'].includes(x.status)).forEach(x=>items.push({kind:'Learner',title:x.name||'Unnamed learner',detail:`${x.adm||''} · ${x.class||''}`,page:'Learners',query:x.adm||x.name}));
+ (db.teachers||[]).filter(x=>x.status!=='Archived').forEach(x=>items.push({kind:'Teacher',title:x.name||'Unnamed teacher',detail:`${x.phone||'No phone'} · ${x.subjects||''}`,page:'Teachers',query:x.name}));
+ (db.teacherLoads||[]).filter(x=>x.active!==false).forEach(x=>items.push({kind:'Teaching assignment',title:x.subject||'Subject',detail:`${teacherNameById(x.teacherId)} · ${x.class||''}`,page:'Teachers',query:x.subject}));
+ (classes||[]).forEach(x=>items.push({kind:'Class',title:x,detail:'Open learner register',page:'Learners',query:x}));
+ (db.subjects||[]).forEach(x=>{const name=typeof x==='string'?x:(x.name||x.subject||'');if(name)items.push({kind:'Subject',title:name,detail:'Open subjects',page:'Subjects',query:name});});
+ (db.exams||[]).forEach(x=>items.push({kind:'Assessment',title:x.name||x.type||'Assessment',detail:`${x.term||''} ${x.year||''}`,page:'Exams',query:x.name||x.type||''}));
+ (db.recordsOfWork||[]).forEach(x=>items.push({kind:'Teaching record',title:x.teacherName||'Teacher record',detail:`${x.className||''} · ${x.subject||''} · ${x.date||''} · ${x.actualWork||''}`,page:'TeacherPerformance',query:x.teacherName||x.subject||''}));
+ (db.timetable||[]).forEach(x=>items.push({kind:'Timetable lesson',title:`${x.class||''} · ${x.subject||''}`,detail:`${x.day||''} ${x.time||''} · ${x.teacher||teacherNameById(x.teacherId)}`,page:'Timetable',query:x.class||x.subject||''}));
+ (db.bookCatalogue||[]).forEach(x=>items.push({kind:'Library book',title:x.title||x.name||'Book',detail:`${x.author||''} · ${x.isbn||x.code||''}`,page:'LibraryInventory',query:x.title||x.name||''}));
+ (db.sportsEvents||[]).forEach(x=>items.push({kind:'Sports event',title:x.name||'Competition',detail:`${x.section||''} · ${x.stage||''} · ${x.venue||''}`,page:'SportsGames',query:x.name||''}));
+ (db.events||[]).forEach(x=>items.push({kind:'School event',title:x.title||x.name||'Event',detail:`${x.date||''} · ${x.venue||''}`,page:'EventsCalendar',query:x.title||x.name||''}));
+ return items;
+}
+function jengaSearchRender(){
+ const input=document.getElementById('jengaWorkspaceSearch'),host=document.getElementById('jengaSearchResults');if(!input||!host)return;
+ const q=input.value.trim().toLocaleLowerCase();if(!q){host.hidden=true;host.innerHTML='';return;}
+ const matches=jengaSearchIndex().filter(x=>(x.title+' '+x.detail+' '+x.kind).toLocaleLowerCase().includes(q)).slice(0,18);
+ host.innerHTML=matches.length?matches.map((x,i)=>`<button type="button" class="jenga-search-result" data-result-index="${i}"><span class="jenga-search-kind">${esc(x.kind)}</span><strong>${esc(x.title)}</strong><small>${esc(x.detail)}</small></button>`).join(''):'<div class="jenga-search-empty">No matching modules or school records. Try a name, admission number, subject or class.</div>';
+ host.hidden=false;
+ host.querySelectorAll('[data-result-index]').forEach((b,i)=>b.addEventListener('click',()=>{const item=matches[i];host.hidden=true;input.value='';show(item.page);setTimeout(()=>{const candidates=['learnerSearch','teacherSearch','reportSearch','subjectSearch','teachingQuickFilter','searchLearners','q'];let target=candidates.map(id=>document.getElementById(id)).find(el=>el&&item.query);if(target){target.value=item.query;target.dispatchEvent(new Event('input',{bubbles:true}));}else if(item.query){const quick=document.querySelector('#content input[type="search"],#content input[placeholder*="Search"]');if(quick){quick.value=item.query;quick.dispatchEvent(new Event('input',{bubbles:true}));}}},80);}));
+}
+function jengaSearchKeydown(e){if(e.key==='Escape'){const h=document.getElementById('jengaSearchResults');if(h)h.hidden=true;}if(e.key==='Enter'){const first=document.querySelector('#jengaSearchResults [data-result-index]');if(first)first.click();}}
 
 const pages={
       Dashboard:dashboard,Learners,Alumni,AssessmentAnalysis,Sponsors,StaffAttendance,ClassLessonReports,TeachingResources,TeacherPerformance,
@@ -4220,14 +4292,21 @@ try {
     teachingSaveLearningCheck,
     teachingFilterTables,
     openModal,
-    closeModal
+    closeModal,
+    jengaSearchRender,
+    jengaSearchKeydown,
+    publishTeacherContactsToParents,
+    publishClassTimetablePrompt,
+    publishSelectedClassTimetable
   });
   const requiredTeachingActions = [
     'teachingRecordForm', 'teachingSchemeForm', 'teachingObservationForm',
     'teachingSupportPlanForm', 'teachingLearningCheckForm', 'teachingSaveRecord',
     'teachingSaveScheme', 'teachingSetVerification', 'teachingSaveObservation',
     'teachingSaveSupportPlan', 'teachingSaveLearningCheck', 'teachingReview',
-    'teachingPrintRecord', 'teachingPrintRegister', 'teachingFilterTables'
+    'teachingPrintRecord', 'teachingPrintRegister', 'teachingFilterTables',
+    'jengaSearchRender', 'jengaSearchKeydown', 'publishTeacherContactsToParents',
+    'publishClassTimetablePrompt', 'publishSelectedClassTimetable'
   ];
   const missingTeachingActions = requiredTeachingActions.filter(name => typeof window[name] !== 'function');
   if (missingTeachingActions.length) {
