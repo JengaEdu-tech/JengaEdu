@@ -1,5 +1,5 @@
 /* JengaEdu offline shell. User data is stored separately in IndexedDB/localStorage. */
-const CACHE_NAME = 'jengaedu-shell-v10-v12.2-parent-directory-search';
+const CACHE_NAME = 'jengaedu-shell-v11-enterprise-20261228';
 const APP_SHELL = [
   './', './index.html', './workspace.html', './app.js', './style.css',
   './phase2-dashboard.css', './phase3-modules.css', './phase4-controls.css',

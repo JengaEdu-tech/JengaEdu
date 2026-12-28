@@ -24,7 +24,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261214-vivid-theme-rotation">
+  <link rel="stylesheet" href="style.css?v=20261228-v11-enterprise">
   <link rel="stylesheet" href="phase2-dashboard.css?v=20261203-remodel">
   <link rel="stylesheet" href="phase3-modules.css?v=20261122-phase3">
   <link rel="stylesheet" href="phase4-controls.css?v=20261122-phase4">
@@ -145,6 +145,7 @@
       <div class="sectiontag">Main</div>
       <div class="nav">
         <button data-page="Dashboard" onclick="show('Dashboard')">🏠 Dashboard</button>
+        <button data-page="SchoolCommandCentre" onclick="show(&quot;SchoolCommandCentre&quot;)">🧭 School Command Centre</button>
         <button data-page="SchoolPortal" onclick="show('SchoolPortal')">🎓 Parent &amp; Learner Portal</button>
         <button data-page="TransportManagement" onclick="show('TransportManagement')">🚌 Transport &amp; Trips</button>
         <button data-page="Learners" onclick="show('Learners')">👨‍🎓 Learners</button>
@@ -268,7 +269,7 @@
   </div>
   <div id="toast" class="toast"></div>
 
-  <script src="app.js?v=20261228-teacher-parent-search-upgrade-v1"></script>
+  <script src="app.js?v=20261228-v11-enterprise"></script>
   <script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Offline cache unavailable",e)));}</script>
   <script>
     function jengaMobileNavigate(page, button) {

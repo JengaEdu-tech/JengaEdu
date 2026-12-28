@@ -1,0 +1,4 @@
+JengaEdu V11.0 — Enterprise operations upgrade
+Prepared: 28 December 2026
+Local validation: 30 automated tests passed; app.js syntax passed.
+Live deployment, Supabase migration execution, provider integrations and scale testing are not claimed.
