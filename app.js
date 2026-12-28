@@ -1260,7 +1260,10 @@ async function publishOfficialFeeStructure(){
  const payload={school_id:activeSchool.id,learner_id:null,publication_type:"fee_structure",title,summary:`Official school fee structure for ${db.settings.term} ${db.settings.year}.`,document_html:parentPortalDocumentSnapshot(html),content:{text:title,term:db.settings.term,year:db.settings.year},is_published:true,published_at:new Date().toISOString(),unpublished_at:null,updated_at:new Date().toISOString(),updated_by:cloudUser.id,created_by:cloudUser.id};
  const result=existing?.length?await cloud.from("parent_portal_publications").update(payload).eq("id",existing[0].id).eq("school_id",activeSchool.id):await cloud.from("parent_portal_publications").insert(payload);
  if(result.error)return toast("Fee structure publication failed: "+result.error.message);
- toast("Official fee structure published to the Parents Website.");ParentsWebsitePublishing();
+ const {data:confirmed,error:confirmError}=await cloud.from("parent_portal_publications").select("id,is_published,document_html,publication_type").eq("school_id",activeSchool.id).eq("publication_type","fee_structure").is("learner_id",null).eq("is_published",true).order("published_at",{ascending:false}).limit(1);
+ if(confirmError)return toast("Saved, but publication could not be verified: "+confirmError.message);
+ if(!confirmed?.length||!confirmed[0].document_html)return toast("Fee structure was saved but is not yet available to parents. Please retry publishing.");
+ toast("Official fee structure published and verified. Parents can find it after confirming their learner details.");ParentsWebsitePublishing();
 }
 
 function parentPublicationHtmlShell(title,body){return `<!doctype html><html><head><meta charset="utf-8"><style>body{font:14px Arial,sans-serif;color:#17233f;margin:20px}h1,h2{text-align:center;color:#17366e}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#eaf1ff}.muted{color:#64748b;font-size:12px}.schoolhead{text-align:center;border-bottom:3px double #17366e;padding-bottom:12px;margin-bottom:16px}</style></head><body><header class="schoolhead"><h1>${esc(db.settings.school||activeSchool?.name||'School')}</h1><p>${esc(db.settings.motto||'')}</p><p>${esc(db.settings.term||'')} ${esc(db.settings.year||'')}</p></header><h2>${esc(title)}</h2>${body}<p class="muted">Official information published by ${esc(db.settings.school||'the school')} through JengaEdu Parent Results Portal.</p></body></html>`;}
@@ -3221,80 +3224,14 @@ function saveFeeBreakdown(){
  save();audit(`Itemised fee categories updated for ${c}, ${db.settings.term} ${db.settings.year}`);closeModal();Fees();toast("Itemised fee categories saved");
 }
 function feeStructureHTML(){
- const school=String(db.settings.school||activeSchool?.name||"SCHOOL").trim();
- const principal=String(db.settings.principalName||db.settings.headteacherName||db.settings.signatoryName||"").trim();
- const preparedBy=String(db.settings.bursarName||db.settings.financeOfficerName||db.settings.preparedBy||"").trim();
- const payment=[
-  db.settings.paymentInstructions,
-  db.settings.paybill?`Paybill: ${db.settings.paybill}`:"",
-  db.settings.paybillAccount?`Account: ${db.settings.paybillAccount}`:"",
-  db.settings.bankDetails?`Bank details: ${db.settings.bankDetails}`:"",
-  db.settings.paymentPhone?`Payment phone: ${db.settings.paymentPhone}`:""
- ].filter(Boolean);
- let rowNo=0,grandTotal=0;
- const body=classes.map(c=>{
-  const breakdown=feeBreakdownFor(c)||{};
-  const configured=OFFICIAL_FEE_CATEGORIES.filter(n=>Number(breakdown[n]||0)>0);
-  const legacy=Number(feeFor(c)||0);
-  const categories=configured.length?configured:[];
-  let classTotal=categories.reduce((sum,n)=>sum+Number(breakdown[n]||0),0);
-  if(!categories.length) classTotal=legacy;
-  grandTotal+=classTotal;
-  const rows=categories.length?categories.map(n=>{
-   rowNo++;
-   return `<tr><td class="fee-no">${rowNo}</td><td class="fee-class">${esc(c)}</td><td>${esc(n)}</td><td class="fee-amount">KSh ${Number(breakdown[n]||0).toLocaleString("en-KE")}</td></tr>`;
-  }).join(""):(()=>{
-   rowNo++;
-   return `<tr><td class="fee-no">${rowNo}</td><td class="fee-class">${esc(c)}</td><td>School fees (configured class total)</td><td class="fee-amount">KSh ${legacy.toLocaleString("en-KE")}</td></tr>`;
-  })();
-  return rows+`<tr class="fee-structure-total-row"><td colspan="3"><b>${esc(c)} — TOTAL FEES PAYABLE</b></td><td class="fee-amount"><b>KSh ${classTotal.toLocaleString("en-KE")}</b></td></tr>`;
+ const rows=classes.map((c,i)=>{
+  const b=feeBreakdownFor(c),items=OFFICIAL_FEE_CATEGORIES.filter(n=>Number(b[n]||0)>0),legacy=feeFor(c),sum=items.reduce((a,n)=>a+Number(b[n]||0),0);
+  const lines=items.length?items.map(n=>`<tr><td>${i+1}</td><td>${esc(c)}</td><td>${esc(n)}</td><td>KSh ${Number(b[n]).toLocaleString()}</td></tr>`).join(""):`<tr><td>${i+1}</td><td>${esc(c)}</td><td>School fees (existing configured total)</td><td>KSh ${legacy.toLocaleString()}</td></tr>`;
+  return lines+`<tr class="fee-structure-total-row"><td colspan="3"><b>${esc(c)} — TOTAL FEES PAYABLE</b></td><td><b>KSh ${(items.length?sum:legacy).toLocaleString()}</b></td></tr>`;
  }).join("");
- const schoolContacts=[
-  db.settings.address?`Address: ${db.settings.address}`:"",
-  db.settings.phone?`Tel: ${db.settings.phone}`:"",
-  db.settings.email?`Email: ${db.settings.email}`:""
- ].filter(Boolean);
- return `<article class="a4-document fee-structure-sheet jenga-official-fee-document fee-structure-official">
- <header class="fee-official-header">
-  <div class="fee-official-brand">
-   <div class="fee-official-logo-wrap">${schoolIdentityImage("fee-official-logo")}</div>
-   <div class="fee-official-school">
-    <div class="fee-official-country">REPUBLIC OF KENYA</div>
-    <h1>${esc(school)}</h1>
-    <div class="fee-official-contacts">${schoolContacts.length?schoolContacts.map(x=>`<span>${esc(x)}</span>`).join(""):"<span>School address and official contacts</span>"}</div>
-    ${db.settings.motto?`<em>Motto: ${esc(db.settings.motto)}</em>`:""}
-   </div>
-  </div>
-  <h2>OFFICIAL SCHOOL FEE STRUCTURE</h2>
-  <div class="fee-official-period">
-   <span><b>Academic Year:</b> ${esc(String(db.settings.year||""))}</span>
-   <span><b>Term:</b> ${esc(String(db.settings.term||""))}</span>
-   <span><b>Currency:</b> Kenya Shillings (KES)</span>
-  </div>
- </header>
- <p class="fee-official-class-note">APPROVED ITEMISED FEES BY CLASS / GRADE</p>
- <table class="fee-structure-table fee-official-table">
-  <thead><tr><th>No.</th><th>Class / Grade</th><th>Fee Category</th><th>Amount (KES)</th></tr></thead>
-  <tbody>${body||'<tr><td colspan="4">No class fee records have been configured.</td></tr>'}</tbody>
-  <tfoot><tr class="fee-grand-total"><td colspan="3">TOTAL FEES PAYABLE — ALL LISTED CLASSES</td><td class="fee-amount">KSh ${grandTotal.toLocaleString("en-KE")}</td></tr></tfoot>
- </table>
- <section class="fee-official-payment">
-  <h3>PAYMENT INSTRUCTIONS &amp; AUTHORISED PAYMENT DETAILS</h3>
-  ${payment.length?`<ul>${payment.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"<p>Use only payment channels officially authorised and communicated by the school administration. Obtain and retain an official school receipt for every payment.</p>"}
-  <p class="fee-payment-reminder">Always indicate the learner's full name and admission number when making a payment. Do not pay into unauthorised personal accounts.</p>
- </section>
- <p class="fee-structure-note">This approved fee structure applies to the academic year and term stated above. Any approved changes will be communicated officially by the school.</p>
- <section class="fee-official-approval">
-  <div class="fee-signature-block">
-   <div class="fee-signature-field"><b>PREPARED BY</b><span class="fee-sign-line">${preparedBy?esc(preparedBy):"&nbsp;"}</span><small>Name / Finance Officer</small></div>
-   <div class="fee-signature-field"><b>PRINCIPAL'S NAME</b><span class="fee-sign-line">${principal?esc(principal):"&nbsp;"}</span><small>Full name</small></div>
-   <div class="fee-signature-field"><b>PRINCIPAL'S SIGNATURE</b><span class="fee-sign-line">&nbsp;</span><small>Authorised signature</small></div>
-   <div class="fee-signature-field"><b>DATE</b><span class="fee-sign-line">&nbsp;</span><small>Date of approval</small></div>
-  </div>
-  <div class="fee-official-stamp"><b>OFFICIAL SCHOOL STAMP</b><span>Affix school stamp within this box</span></div>
- </section>
- <footer class="fee-official-footer">${esc(school)}${db.settings.motto?` · ${esc(db.settings.motto)}`:""} · Official school document</footer>
- </article>`;
+ const principal=String(db.settings.principalName||db.settings.headteacherName||db.settings.signatoryName||"").trim();
+ const payment=[db.settings.paymentInstructions,db.settings.paybill?`Paybill: ${db.settings.paybill}`:"",db.settings.paybillAccount?`Account: ${db.settings.paybillAccount}`:"",db.settings.bankDetails?`Bank: ${db.settings.bankDetails}`:"",db.settings.paymentPhone?`Payment phone: ${db.settings.paymentPhone}`:""].filter(Boolean);
+ return `<article class="a4-document fee-structure-sheet jenga-official-fee-document fee-structure-official"><header class="fee-official-header"><div class="fee-official-brand">${schoolIdentityImage("fee-official-logo")}<div class="fee-official-school"><div class="fee-official-country">REPUBLIC OF KENYA</div><h1>${esc(db.settings.school||activeSchool?.name||"SCHOOL")}</h1><div>${[db.settings.address,db.settings.phone,db.settings.email].filter(Boolean).map(x=>esc(x)).join(" · ")}</div>${db.settings.motto?`<em>${esc(db.settings.motto)}</em>`:""}</div></div><h2>OFFICIAL SCHOOL FEE STRUCTURE</h2><div class="fee-official-period">Academic Year: ${esc(String(db.settings.year))} | Term: ${esc(db.settings.term)}</div></header><p class="fee-official-class-note">Approved fee schedule by class / grade. All amounts are in Kenyan Shillings (KES).</p><table class="fee-structure-table fee-official-table"><thead><tr><th>No.</th><th>Class / Grade</th><th>Fee Category</th><th>Amount (KES)</th></tr></thead><tbody>${rows}</tbody></table><section class="fee-official-payment"><h3>PAYMENT INSTRUCTIONS &amp; AUTHORISED DETAILS</h3>${payment.length?`<p>${payment.map(x=>esc(x)).join("<br>")}</p>`:"<p>Use only the official payment channels communicated by the school administration. Obtain and retain an official school receipt for every payment.</p>"}</section><p class="fee-structure-note">This fee structure applies to the academic year and term stated above. Contact the school office for clarification. Do not pay into unauthorised personal accounts.</p><div class="fee-official-approval"><div><b>PRINCIPAL</b><p>${esc(principal||"Name: __________________________________")}</p><p>Signature: ______________________________</p><p>Date: __________________________________</p></div><div class="fee-official-stamp"><b>OFFICIAL SCHOOL STAMP</b><span>Affix school stamp here</span></div></div><footer class="fee-official-footer">${esc(db.settings.school||activeSchool?.name||"")} · ${esc(db.settings.motto||"")}</footer></article>`;
 }
 async function downloadFeeStructure(){await downloadOfficialFeeDocument(feeStructureHTML(),`Fee-Structure-${db.settings.term}-${db.settings.year}.pdf`)}
 function printFeeStructure(){openPrintableWindow(feeStructureHTML(),"Fee Structure","portrait")}
