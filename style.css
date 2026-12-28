@@ -1843,3 +1843,20 @@ body{font-size:16px;line-height:1.5}.pagehero h2{font-size:clamp(24px,2.4vw,31px
 .a4-document .signature-image,.a4-document .signatures img,.report .signature img,.jenga-print-signatures img{max-width:112px;max-height:48px;width:auto;height:auto;object-fit:contain;display:inline-block}
 .signature-settings img{max-width:112px;max-height:48px;object-fit:contain}
 @media print{.a4-document img.signature-image,.a4-document .signatures img,.jenga-print-signatures img{max-width:34mm;max-height:14mm;object-fit:contain}}
+
+
+/* FINAL PRINT POLISH — never reproduce promotional banner images on official fee documents. */
+.school-print-monogram{display:flex!important;align-items:center!important;justify-content:center!important;width:16mm!important;height:16mm!important;min-width:16mm!important;min-height:16mm!important;max-width:16mm!important;max-height:16mm!important;margin:0 auto 2mm!important;border:1.2mm solid #173f73!important;border-radius:50%!important;background:#eef4fb!important;color:#173f73!important;font-family:Arial,sans-serif!important;font-size:13pt!important;font-weight:800!important;letter-spacing:.3px!important;line-height:1!important;object-fit:initial!important;overflow:hidden!important}
+.a4-document.tinet-invoice,.a4-document.fee-structure-sheet{font-family:Arial,sans-serif!important;font-size:10pt!important;line-height:1.4!important;color:#172033!important}
+.a4-document.tinet-invoice .invoice-brand h1,.a4-document.fee-structure-sheet .prschool{font-size:19pt!important;line-height:1.2!important;font-weight:800!important}
+.a4-document.tinet-invoice .invoice-title,.a4-document.fee-structure-sheet .prsubtitle{font-size:12pt!important;font-weight:800!important;letter-spacing:.35px!important}
+.a4-document.tinet-invoice .invoice-meta,.a4-document.tinet-invoice .invoice-learner,.a4-document.fee-structure-sheet .fee-structure-intro{font-size:9.5pt!important;line-height:1.4!important}
+.a4-document.tinet-invoice th,.a4-document.tinet-invoice td,.a4-document.fee-structure-sheet th,.a4-document.fee-structure-sheet td{font-size:9.5pt!important;padding:2.4mm 2.6mm!important;line-height:1.35!important}
+.a4-document.tinet-invoice .invoice-section-title{font-size:10.5pt!important;margin:4mm 0 2mm!important}
+.a4-document.tinet-invoice .invoice-totals{font-size:9.5pt!important;line-height:1.5!important}
+.a4-document.tinet-invoice .invoice-totals h2{font-size:13pt!important}
+.a4-document.fee-structure-sheet .fee-structure-note,.a4-document.fee-structure-sheet .fee-structure-sign{font-size:9.5pt!important;line-height:1.45!important}
+@media print{
+ .school-print-monogram{width:16mm!important;height:16mm!important;min-width:16mm!important;min-height:16mm!important;font-size:13pt!important}
+ .a4-document.tinet-invoice th,.a4-document.tinet-invoice td,.a4-document.fee-structure-sheet th,.a4-document.fee-structure-sheet td{font-size:9.5pt!important}
+}

@@ -2984,10 +2984,11 @@ function staffSignatureHTML(role,className="document-staff-signature"){
  return src?`<img class="${className}" src="${esc(src)}" alt="${esc(role)} signature">`:"";
 }
 function schoolIdentityImage(className="fee-doc-crest"){
- const useNationalSymbol=db.settings.useKenyaCoatOfArms===true;
- const src=useNationalSymbol?(db.settings.kenyaCrestUrl||KENYA_CREST):(db.settings.logoData||db.settings.logoUrl||"");
- if(!src)return "";
- return `<img class="${esc(className)}" src="${esc(src)}" alt="${useNationalSymbol?"Kenya coat of arms":"School logo"}">`;
+ // Official print documents must never use the uploaded promotional banner as a logo.
+ // Use a clean school-initials mark instead; retain uploaded branding in the on-screen app.
+ const words=String(db.settings.school||"SCHOOL").trim().split(/\s+/).filter(Boolean);
+ const initials=(words.length>1?words.slice(0,3).map(w=>w[0]):[String(words[0]||"S").slice(0,3)]).join("").toUpperCase();
+ return `<div class="${esc(className)} school-print-monogram" role="img" aria-label="${esc(db.settings.school||"School")} monogram">${esc(initials||"SCH")}</div>`;
 }
 function feeStatementForm(){let ls=db.learners.filter(x=>x.status!=="Archived");openModal(`<h2>Fee Statement / Invoice</h2><div class="field"><label>Learner</label><select id="feeStatementLearner">${ls.map(l=>`<option value="${esc(l.id)}">${esc(l.name)} — ${esc(l.adm)} (${esc(l.class)})</option>`).join("")}</select></div><div class="toolbar"><button onclick="downloadFeeStatement()">⬇ Download PDF</button><button class="success" onclick="emailFeeStatement()">✉ Email PDF to Parent</button><button class="light" onclick="printFeeStatement()">🖨 Print</button></div>`)}
 function feeOpeningBalanceForLearner(learner){
