@@ -2856,6 +2856,23 @@ function saveAttendance(){
   document.querySelectorAll('.attendance-table tbody tr[data-learner]').forEach(row=>{const id=row.dataset.learner,status=row.querySelector('input[type=radio]:checked')?.value||'Present';const i=db.attendance.findIndex(x=>x.learner===id&&x.class===c&&x.date===date);const rec={id:i>=0?db.attendance[i].id:uid('AT'),learner:id,class:c,date,status};if(i>=0)db.attendance[i]=rec;else db.attendance.push(rec)});
   save();audit(`Attendance saved: ${c} — ${date}`);toast(`Attendance saved for ${c}`);
 }
+
+function attendanceRegisterDownloadForm(period="weekly"){
+ const cls=document.getElementById("attclass")?.value||"All",end=document.getElementById("attdate")?.value||new Date().toISOString().slice(0,10);
+ const startDate=new Date(end+"T12:00:00");startDate.setDate(startDate.getDate()-(period==="termly"?90:6));
+ const start=startDate.toISOString().slice(0,10);
+ const rows=(db.attendance||[]).filter(x=>(cls==="All"||x.class===cls)&&String(x.date)>=start&&String(x.date)<=end).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ const learnerById=id=>(db.learners||[]).find(l=>String(l.id)===String(id));
+ const body=rows.map((r,i)=>{const l=learnerById(r.learner);return `<tr><td>${i+1}</td><td>${esc(l?.adm||"")}</td><td>${esc(l?.name||"Archived learner")}</td><td>${esc(r.class||"")}</td><td>${esc(r.date||"")}</td><td>${esc(r.status||"")}</td></tr>`}).join("");
+ const html=`<article class="report"><div class="schoolhead"><h1>${esc(db.settings.school||"School")}</h1><h2>${period==="termly"?"TERM":"WEEKLY"} ATTENDANCE REGISTER</h2><p>${esc(start)} to ${esc(end)}</p></div><table><thead><tr><th>No.</th><th>Admission</th><th>Learner</th><th>Class</th><th>Date</th><th>Status</th></tr></thead><tbody>${body||'<tr><td colspan="6">No attendance records found for this period.</td></tr>'}</tbody></table></article>`;
+ downloadPrintableDocument(html,`${period}-attendance-register-${start}-to-${end}.pdf`,"portrait");
+}
+function deleteLearnerRecord(id){
+ const learner=(db.learners||[]).find(x=>String(x.id)===String(id));if(!learner)return toast("Learner record not found.");
+ if(!confirm(`Archive ${learner.name} instead of permanently deleting the learner and preserving their academic and fee history?`))return;
+ learner.status="Archived";save();audit(`Learner archived from register: ${learner.name}`);Learners();toast("Learner archived; historical records preserved.");
+}
+
 function schoolHeadDesignation(level=""){
  if(!level)return String(db.settings.signatoryDesignation||"Principal").trim()||"Principal";
  if(level==="Senior Secondary")return String(document.getElementById("lcDesignation")?.value||"Principal").trim();
@@ -3220,20 +3237,20 @@ function feeStatementForm(){let ls=db.learners.filter(x=>x.status!=="Archived");
 function feeOpeningBalanceForLearner(learner){
  if(!learner)return 0;const currentRank=(Number(db.settings.year)||0)*3+(Number(String(db.settings.term||"").match(/(1|2|3)/)?.[1])||1);let priorDue=0,priorPaid=0;
  for(const [key,fees] of Object.entries(db.fees?.byPeriod||{})){const [year,term]=key.split("|");const rank=(Number(year)||0)*3+(Number(String(term||"").match(/(1|2|3)/)?.[1])||1);if(rank>=currentRank)continue;priorDue+=Number(fees?.[learner.class]||0);priorPaid+=(db.payments||[]).filter(p=>String(p.learner)===String(learner.id)&&String(p.year)===String(year)&&String(p.term)===String(term)).reduce((n,p)=>n+Number(p.amount||0),0)}
- return Math.max(0,priorDue-priorPaid);
+ return priorDue-priorPaid;
 }
 function feeStatementHTML(id){
  let l=db.learners.find(x=>String(x.id)===String(id));if(!l)return "";
- let due=feeFor(l.class),opening=feeOpeningBalanceForLearner(l),ps=feePeriodPaymentsForLearner(l.id),paid=ps.reduce((s,p)=>s+Number(p.amount||0),0),totalDue=opening+due,bal=Math.max(0,totalDue-paid);
+ let due=feeFor(l.class),opening=feeOpeningBalanceForLearner(l),ps=feePeriodPaymentsForLearner(l.id),paid=ps.reduce((s,p)=>s+Number(p.amount||0),0),totalDue=Math.max(0,opening)+due,availableCredit=Math.max(0,-opening),net=opening+due-paid,bal=Math.max(0,net),credit=Math.max(0,-net);
  const fmtDate=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?esc(value||"—"):d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})};
  let rows=ps.map((p,i)=>`<tr><td>${i+1}</td><td>${fmtDate(p.date)}</td><td>${esc(p.receipt||"—")}</td><td>${esc(p.method||"—")}</td><td>KSh ${Number(p.amount||0).toLocaleString()}</td></tr>`).join("");
  return `<article class="a4-document tinet-invoice jenga-official-fee-document">
  <header class="invoice-head jenga-fee-letterhead"><div class="jenga-fee-identity">${schoolIdentityImage("fee-doc-crest")}<div class="invoice-brand"><div class="jenga-fee-country">REPUBLIC OF KENYA</div><h1>${esc(db.settings.school||activeSchool?.name||"SCHOOL")}</h1><p>${[db.settings.address,db.settings.phone,db.settings.email].filter(Boolean).map(x=>esc(x)).join(" · ")}</p>${db.settings.motto?`<p class="jenga-fee-motto">${esc(db.settings.motto)}</p>`:""}</div></div><div class="invoice-title">OFFICIAL FEE STATEMENT</div></header>
  <div class="invoice-meta"><span><b>Invoice No:</b> INV-${esc(db.settings.year)}-${esc(l.adm||l.id)}</span><span><b>Date:</b> ${fmtDate(new Date())}</span><span><b>Term:</b> ${esc(db.settings.term)} ${esc(String(db.settings.year))}</span></div>
  <div class="invoice-learner">${l.photoData?`<span class="invoice-learner-photo-wrap"><img class="invoice-learner-photo" src="${esc(l.photoData)}" alt="Learner photograph"></span>`:""}<span><b>Name:</b> ${esc(l.name)}</span><span><b>Class:</b> ${esc(l.class)}</span><span><b>Adm No:</b> ${esc(l.adm)}</span><span><b>Assessment No:</b> ${esc(l.assessmentNo||"—")}</span></div>
- <h3 class="invoice-section-title">SCHOOL FEES</h3><table class="invoice-fees-table"><colgroup><col style="width:12%"><col style="width:58%"><col style="width:30%"></colgroup><thead><tr><th>No.</th><th>Description</th><th>Amount</th></tr></thead><tbody><tr><td>1</td><td>Opening balance from previous academic periods</td><td>KSh ${opening.toLocaleString()}</td></tr><tr><td>2</td><td>${esc(db.settings.term)} ${esc(String(db.settings.year))} School Fees</td><td>KSh ${due.toLocaleString()}</td></tr><tr><td colspan="2"><b>Total amount due</b></td><td><b>KSh ${totalDue.toLocaleString()}</b></td></tr></tbody></table>
+ <h3 class="invoice-section-title">SCHOOL FEES</h3><table class="invoice-fees-table"><colgroup><col style="width:12%"><col style="width:58%"><col style="width:30%"></colgroup><thead><tr><th>No.</th><th>Description</th><th>Amount</th></tr></thead><tbody><tr><td>1</td><td>Opening balance / credit from previous academic periods</td><td>${opening<0?`(KSh ${Math.abs(opening).toLocaleString()})`:`KSh ${opening.toLocaleString()}`}</td></tr><tr><td>2</td><td>${esc(db.settings.term)} ${esc(String(db.settings.year))} School Fees</td><td>KSh ${due.toLocaleString()}</td></tr><tr><td colspan="2"><b>Total amount due</b></td><td><b>KSh ${totalDue.toLocaleString()}</b></td></tr></tbody></table>
  <h3 class="invoice-section-title">PAYMENT HISTORY</h3><table class="invoice-history-table"><colgroup><col style="width:7%"><col style="width:23%"><col style="width:22%"><col style="width:23%"><col style="width:25%"></colgroup><thead><tr><th>No.</th><th>Date</th><th>Receipt</th><th>Method</th><th>Amount</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No payments recorded</td></tr>'}</tbody></table>
- <div class="invoice-totals"><p>Opening Balance: <b>KSh ${opening.toLocaleString()}</b></p><p>Current Period Fees: <b>KSh ${due.toLocaleString()}</b></p><p>Total Paid This Period: <b>KSh ${paid.toLocaleString()}</b></p><h2>Balance Outstanding: KSh ${bal.toLocaleString()}</h2></div>
+ <div class="invoice-totals"><p>Opening Balance / Credit: <b>${opening<0?`(KSh ${Math.abs(opening).toLocaleString()})`:`KSh ${opening.toLocaleString()}`}</b></p><p>Current Period Fees: <b>KSh ${due.toLocaleString()}</b></p><p>Total Paid This Period: <b>KSh ${paid.toLocaleString()}</b></p><h2>${credit>0?`Credit Balance: KSh ${credit.toLocaleString()}`:`Balance Outstanding: KSh ${bal.toLocaleString()}`}</h2></div>
  <div class="invoice-signatures"><span>Prepared by: ____________________</span><span>${staffSignatureHTML("bursar")}<b>Bursar</b><br>Signature: ____________________</span></div><footer class="invoice-school-motto">${esc(db.settings.motto||"")}</footer></article>`;
 }
 async function downloadOfficialFeeDocument(html,filename){
@@ -3266,7 +3283,10 @@ function saveFeeBreakdown(){
  save();audit(`Itemised fee categories updated for ${c}, ${db.settings.term} ${db.settings.year}`);closeModal();Fees();toast("Itemised fee categories saved");
 }
 function feeStructureHTML(){
- const rows=classes.map((c,i)=>{
+ const st=db.settings?.sectionStructure||{}, labels=["ECDE","Primary","Junior","Senior Secondary"];
+ const configured=labels.filter(sec=>st.enabled?.[sec]===true).flatMap(sec=>(Array.isArray(st.classes?.[sec])?st.classes[sec]:[]));
+ const hasSectionConfig=labels.some(sec=>typeof st.enabled?.[sec]==="boolean"),feeClasses=hasSectionConfig?[...new Set(configured)]:classes.slice();
+ const rows=feeClasses.map((c,i)=>{
   const b=feeBreakdownFor(c),items=OFFICIAL_FEE_CATEGORIES.filter(n=>Number(b[n]||0)>0),legacy=feeFor(c),sum=items.reduce((a,n)=>a+Number(b[n]||0),0);
   const lines=items.length?items.map(n=>`<tr><td>${i+1}</td><td>${esc(c)}</td><td>${esc(n)}</td><td>KSh ${Number(b[n]).toLocaleString()}</td></tr>`).join(""):`<tr><td>${i+1}</td><td>${esc(c)}</td><td>School fees (existing configured total)</td><td>KSh ${legacy.toLocaleString()}</td></tr>`;
   return lines+`<tr class="fee-structure-total-row"><td colspan="3"><b>${esc(c)} — TOTAL FEES PAYABLE</b></td><td><b>KSh ${(items.length?sum:legacy).toLocaleString()}</b></td></tr>`;
@@ -3612,8 +3632,8 @@ function editPayment(id){let p=db.payments.find(x=>x.id===id);if(!p)return;openM
 async function saveEditedPayment(id){let p=db.payments.find(x=>x.id===id),amount=Number(v("amount")),receipt=String(v("receipt")||"").trim();if(!p||!Number.isFinite(amount)||amount<=0||!receipt){toast("Enter a valid amount and receipt/reference number");return}if(db.payments.some(x=>x.id!==id&&String(x.receipt||"").trim().toLowerCase()===receipt.toLowerCase())){toast("That receipt/reference number is already in use");return}const before={...p};p.amount=amount;p.method=v("method");p.receipt=receipt;const synced=await save();if(synced!==true){Object.assign(p,before);localStorage.setItem(KEY,JSON.stringify(db));toast("Payment changes were not confirmed in the shared database");return}audit("Fee payment edited: "+receipt);closeModal();Fees();toast("Payment updated") }
 async function deletePayment(id){let p=db.payments.find(x=>x.id===id);if(!p)return;if(confirm(`Remove fee payment of KSh ${Number(p.amount||0).toLocaleString()}? This cannot be undone.`)){const removed={...p};db.payments=db.payments.filter(x=>x.id!==id);const synced=await save();if(synced!==true){db.payments.push(removed);localStorage.setItem(KEY,JSON.stringify(db));toast("Payment removal was not confirmed in the shared database");return}audit("Fee payment removed: "+(removed.receipt||removed.id));Fees();toast("Payment removed")}}
 function removeLearnerFromFees(id){let l=db.learners.find(x=>x.id===id);if(!l)return;if(confirm(`Remove ${l.name} from the fee section? The learner will be archived and hidden from active fee records.`)){l.status="Archived";save();audit("Learner removed from fee section");Fees();toast("Learner removed from fee section")}}
-function feeSettings(){let inputs=classes.map(c=>field(`${c} fee (KSh)`,`fee_${c}`,feeFor(c),"number")).join("");openModal(`<h2>Fees — ${esc(db.settings.term)}, ${esc(db.settings.year)}</h2><p>Set each class fee for this academic period. Previous periods remain unchanged.</p><div class="formgrid">${inputs}</div><div class="toolbar"><button onclick="saveFees()">Save Current Term Fees</button><button class="light" onclick="feeBreakdownSettings()">Configure itemised categories</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`)}
-function saveFees(){let k=ensurePeriodConfig();for(const c of classes){let el=document.getElementById("f_fee_"+c);if(el)db.fees.byPeriod[k][c]=Math.max(0,Number(el.value||0))}save();audit(`Fee structure changed for ${db.settings.term}, ${db.settings.year}`);closeModal();Fees();toast("Current-term fees saved")}
+function feeSettings(){const st=db.settings?.sectionStructure||{},labels=["ECDE","Primary","Junior","Senior Secondary"],configured=labels.filter(sec=>st.enabled?.[sec]===true).flatMap(sec=>(Array.isArray(st.classes?.[sec])?st.classes[sec]:[])),hasSectionConfig=labels.some(sec=>typeof st.enabled?.[sec]==="boolean"),feeClasses=hasSectionConfig?[...new Set(configured)]:classes;let inputs=feeClasses.map(c=>field(`${c} fee (KSh)`,`fee_${c}`,feeFor(c),"number")).join("");openModal(`<h2>Fees — ${esc(db.settings.term)}, ${esc(db.settings.year)}</h2><p>Set each class fee for this academic period. Previous periods remain unchanged.</p><div class="formgrid">${inputs}</div><div class="toolbar"><button onclick="saveFees()">Save Current Term Fees</button><button class="light" onclick="feeBreakdownSettings()">Configure itemised categories</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`)}
+function saveFees(){let k=ensurePeriodConfig(),st=db.settings?.sectionStructure||{},labels=["ECDE","Primary","Junior","Senior Secondary"],configured=labels.filter(sec=>st.enabled?.[sec]===true).flatMap(sec=>(Array.isArray(st.classes?.[sec])?st.classes[sec]:[])),hasSectionConfig=labels.some(sec=>typeof st.enabled?.[sec]==="boolean"),feeClasses=hasSectionConfig?[...new Set(configured)]:classes;for(const c of feeClasses){let el=document.getElementById("f_fee_"+c);if(el)db.fees.byPeriod[k][c]=Math.max(0,Number(el.value||0))}save();audit(`Fee structure changed for ${db.settings.term}, ${db.settings.year}`);closeModal();Fees();toast("Current-term fees saved")}
 function Subjects(){ensurePeriodConfig();document.getElementById("content").innerHTML=`<div class="card"><h2>Subject Management</h2><p class="small">Subjects are configurable by academic year and term. Add a subject to one class, a whole section, or all classes. Deactivation hides it from current marks while historical marks remain intact.</p><div class="formgrid">${field("Academic Year","sy",db.settings.year,"number")}${field("Term","st",db.settings.term,"select",["Term 1","Term 2","Term 3"])}${field("Class","sc","Grade 7","select",classes)}</div><div class="toolbar"><button onclick="renderSubjects()">Open Class Subjects</button><button onclick="addSubject()">+ Add Subject</button><button class="light" onclick="subjectCatalog()">Subject Catalog</button></div><div id="subout" style="margin-top:15px"></div></div>`}
 function subjectPeriod(){return {year:String(v("sy")||db.settings.year),term:v("st")||db.settings.term}}
 function renderSubjects(){let {year,term}=subjectPeriod(),c=v("sc"),arr=subjectRecordsFor(c,year,term);document.getElementById("subout").innerHTML=`<h3>${esc(c)} — ${esc(term)}, ${esc(year)}</h3><table class="table"><tr><th>Subject</th><th>Status</th><th>Weekly Lessons</th><th>Double Lesson</th><th>Action</th></tr>${arr.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.active?'<span class="oktext">Active</span>':'<span class="dangertext">Inactive</span>'}</td><td><input type="number" min="1" max="10" value="${Number(x.weeklyLessons||4)}" style="width:80px" onchange="updateSubjectFreq('${esc(c)}','${esc(x.name)}',this.value,'${esc(year)}','${esc(term)}')"></td><td><input type="checkbox" ${x.doubleLesson?'checked':''} onchange="updateSubjectDouble('${esc(c)}','${esc(x.name)}',this.checked,'${esc(year)}','${esc(term)}')"></td><td>${x.active?`<button class="danger" onclick="toggleSubject('${esc(c)}','${esc(x.name)}',false,'${esc(year)}','${esc(term)}')">Deactivate</button>`:`<button class="success" onclick="toggleSubject('${esc(c)}','${esc(x.name)}',true,'${esc(year)}','${esc(term)}')">Reactivate</button>`}</td></tr>`).join("")||"<tr><td colspan=5>No subjects configured.</td></tr>"}</table>`}
@@ -4142,6 +4162,23 @@ function ttmMeta(){
   return db.timetableMeta;
 }
 function ttmIsLocked(x){return !!x.locked||ttmMeta().lockedIds?.includes(x.id)}
+
+async function downloadTeacherTimetable(){
+ const teacher=v("tt")||document.getElementById("f_tt")?.value;
+ if(!teacher)return toast("Select a teacher first.");
+ const name=teacherNameById(teacher),rows=ttmPeriodRows().filter(x=>String(x.teacherId||x.teacher)===String(teacher)||String(x.teacher||"")===String(name));
+ if(!rows.length)return toast("No saved timetable entries found for this teacher in the current period.");
+ const body=rows.map(x=>`<tr><td>${esc(x.day||"")}</td><td>${esc(x.time||"")}</td><td>${esc(x.class||"")}</td><td>${esc(x.subject||"")}</td></tr>`).join("");
+ const html=`<article class="report"><div class="schoolhead"><h1>${esc(db.settings.school||"School")}</h1><h2>TEACHER TIMETABLE</h2><p>${esc(name)}</p></div><table><thead><tr><th>Day</th><th>Time</th><th>Class</th><th>Subject</th></tr></thead><tbody>${body}</tbody></table></article>`;
+ await downloadPrintableDocument(html,`${String(name).replace(/[^a-z0-9]+/gi,"-")}-teacher-timetable.pdf`,"portrait");
+}
+async function downloadAllSchoolTimetables(){
+ const classesWithTimetables=[...new Set(ttmPeriodRows().map(x=>x.class).filter(Boolean))];
+ if(!classesWithTimetables.length)return toast("No saved class timetables found for the current academic period.");
+ const html=classesWithTimetables.map(c=>timetablePrintGrid(c)).join('<div style="page-break-after:always"></div>');
+ await downloadPrintableDocument(html,`All-Class-Timetables-${db.settings.term}-${db.settings.year}.pdf`,"landscape");
+}
+
 function ttmPeriodRows(rows=db.timetable){return (rows||[]).filter(x=>periodMatchV3(x))}
 function ttmSnapshot(action){
   const rows=ttmPeriodRows().map(x=>({...x,learnerIds:Array.isArray(x.learnerIds)?x.learnerIds.slice():x.learnerIds}));
