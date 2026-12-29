@@ -11,13 +11,39 @@
 .school-option:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f2c94c;outline-offset:2px}
 @media(max-width:520px){.reportmeta{grid-template-columns:1fr}.report{padding:12px}.fee-publications{padding:13px}}
 @media print{.fee-publications{background:#fff!important;border:0!important}.fee-publications>h2{color:#17233f!important}}
+
+/* Parent portal layout: keep reports, school publications and permissions in distinct sections. */
+.portal-section{display:block;min-width:0;margin:18px 0 0;padding:0}
+.report-toolbar{padding-bottom:14px;border-bottom:1px solid #e5eaf2}
+.report-section{padding:14px;background:#f8faff;border:1px solid #dce6f5;border-radius:15px}
+.report-section .report{background:#fff;margin:0;border-radius:10px}
+.publications-section,.leaveout-section,.permissions-section{padding:0}
+#publishedInfoArea>.card,#leaveoutArea>.card,#attendancePermissionArea>.card{margin:0 0 14px}
+#publishedInfoArea .published-item{margin:12px 0;background:#fbfdff}
+#attendancePermissionArea .grid{align-items:start}
+#attendancePermissionArea textarea{width:100%;max-width:100%;border:1px solid #cbd5e1;border-radius:11px;padding:12px;font:inherit}
+@media(max-width:520px){.report-section{padding:8px}.portal-section{margin-top:14px}#resultsCard{padding:12px}}
+/* Crucial: the examination-report button prints only #reportArea, never notices or permission forms. */
+@media print{
+ @page{size:A4 portrait;margin:12mm}
+ body{padding:0!important;background:#fff!important}
+ body *{visibility:hidden!important}
+ #reportArea,#reportArea *{visibility:visible!important}
+ #reportArea{position:absolute!important;left:0!important;top:0!important;width:100%!important;margin:0!important;padding:0!important}
+ #reportArea .report{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;background:#fff!important}
+ #reportArea .reporthead,#reportArea .marks th,#reportArea .kpi,#reportArea .meta{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ #reportArea .marks{width:100%!important;table-layout:fixed!important}
+ #reportArea .marks tr{break-inside:avoid;page-break-inside:avoid}
+ #reportArea .reportmeta,#reportArea .kpis{break-inside:avoid;page-break-inside:avoid}
+ #reportArea .reportfoot{display:block!important}
+}
 </style></head><body><main class="wrap"><nav class="topnav no-print"><a href="index.html">← JengaEdu Home</a><span>Parent &amp; guardian access</span></nav><header class="brand"><div class="brandrow"><div class="logo">J</div><div><h1>JengaEdu</h1><p>Parent & Learner Results Portal</p></div></div><span class="tag">Secure school results access · Mobile friendly</span></header>
 <section class="card" id="lookupCard"><h2>Find your learner's results</h2><p class="muted">Choose your child's school, enter the learner's admission number and full name. No parent phone number, OTP or JengaEdu account is required.</p>
 <div class="field"><label for="schoolSearch">1. Search for your school</label><input id="schoolSearch" placeholder="Type school name…" autocomplete="off"><div id="schoolList" class="schoollist"><div class="school-option">Loading schools…</div></div><div id="selectedSchool" class="selected-school hidden"></div></div>
 <div class="grid"><div class="field"><label for="admission">2. Admission number</label><input id="admission" autocomplete="off" placeholder="e.g. KPS/001/2026"></div><div class="field"><label for="learnerName">Learner's full name</label><input id="learnerName" autocomplete="name" placeholder="As registered at school"></div></div>
 
 <button id="findBtn" onclick="findResults()">Find my learner's results</button><div id="status" class="status hidden" role="status"></div><p class="tiny">Can't find your school or results? Contact the school office to confirm that the learner's details are correct and the assessment has been published.</p></section>
-<section id="resultsCard" class="card hidden"><div class="no-print"><h2>Available examination reports</h2><p class="muted">Only assessments published by the school are displayed.</p><div class="field"><label for="examSelect">Select examination / assessment</label><select id="examSelect" onchange="renderSelectedReport()"></select></div></div><div id="reportArea"></div><div id="publishedInfoArea"></div><div id="leaveoutArea"></div><div id="attendancePermissionArea"></div><div class="actions no-print"><button onclick="downloadReport()">⬇ Download report as PDF</button><button class="secondary" onclick="searchAnotherLearner()">↩ Search another learner</button></div><p class="tiny no-print">On Android, select “Save as PDF” in the print or share menu, then save the report to your phone. Only assessments published by the school can be viewed here.</p></section>
+<section id="resultsCard" class="card hidden"><div class="no-print report-toolbar"><h2>Available examination reports</h2><p class="muted">Your child’s examination report is shown separately from school notices and permission requests.</p><div class="field"><label for="examSelect">Select examination / assessment</label><select id="examSelect" onchange="renderSelectedReport()"></select></div></div><section class="portal-section report-section"><div id="reportArea"></div><div class="actions no-print"><button onclick="downloadReport()">⬇ Download report as PDF</button><button class="secondary" onclick="searchAnotherLearner()">↩ Search another learner</button></div><p class="tiny no-print">The PDF contains the examination report only. Published notices and permission requests are kept separate.</p></section><section class="portal-section publications-section"><div id="publishedInfoArea"></div></section><section class="portal-section leaveout-section"><div id="leaveoutArea"></div></section><section class="portal-section permissions-section"><div id="attendancePermissionArea"></div></section></section>
 <footer class="reportfoot no-print">Powered by JengaEdu · If your results are missing, contact your school office. · <a href="index.html" style="color:#2453a5;font-weight:700">Visit JengaEdu</a></footer></main>
 <script>
 const SUPABASE_URL="https://jtroizfsybwhjqyhvdyd.supabase.co";
@@ -83,7 +109,7 @@ function downloadLeaveOutPermit(index){
  w.document.write(html);w.document.close();
 }
 
-function downloadReport(){if(!reportData)return;const oldTitle=document.title;const learner=reportData.learner||{};document.title=`${learner.name||'Learner'}_${learner.adm||'Report'}_JengaEdu`;window.print();setTimeout(()=>{document.title=oldTitle},1200)}
+function downloadReport(){const report=$('reportArea');if(!reportData||!report?.querySelector('.report')){alert('No examination report is available to download yet. Select a published assessment first.');return}const oldTitle=document.title;const learner=reportData.learner||{};document.title=`${(learner.name||'Learner').replace(/[^a-z0-9_-]+/gi,'_')}_${(learner.adm||'Report').replace(/[^a-z0-9_-]+/gi,'_')}_JengaEdu_Report`;const restore=()=>{document.title=oldTitle;window.removeEventListener('afterprint',restore)};window.addEventListener('afterprint',restore);window.print();setTimeout(restore,3000)}
 function searchAnotherLearner(){reportData=null;leaveoutData=null;attendancePermissionData=[];publishedItems=[];publicationLoadError='';$('publishedInfoArea').innerHTML='';$('leaveoutArea').innerHTML='';$('attendancePermissionArea').innerHTML='';$('resultsCard').classList.add('hidden');$('lookupCard').classList.remove('hidden');$('admission').value='';$('learnerName').value='';$('status').classList.add('hidden');$('admission').focus()}
 init();
 </script></body></html>
