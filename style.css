@@ -1912,3 +1912,113 @@ body{font-size:16px;line-height:1.5}.pagehero h2{font-size:clamp(24px,2.4vw,31px
 .jenga-fee-letterhead .fee-doc-crest{flex:0 0 18mm!important;width:18mm!important;height:18mm!important;max-width:18mm!important;max-height:18mm!important}
 
 @media print { @page { size:A4 portrait; margin:5mm; } .jenga-official-fee-document,.tinet-invoice{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:4mm!important;box-sizing:border-box!important;overflow:visible!important}.jenga-fee-identity{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:4mm!important;width:100%!important;min-width:0!important}.jenga-official-fee-document .fee-doc-crest{flex:0 0 17mm!important;width:17mm!important;height:17mm!important;max-width:17mm!important;max-height:17mm!important}.jenga-fee-letterhead .invoice-brand{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;overflow:visible!important}.jenga-fee-letterhead .invoice-brand h1{display:block!important;width:100%!important;max-width:100%!important;font-size:15pt!important;line-height:1.18!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important}.jenga-official-fee-document table{width:100%!important} }
+
+
+/* 2026-12-29: prevent school crest and school name overlapping in fee documents */
+.jenga-official-fee-document .jenga-fee-letterhead .jenga-fee-identity,
+.jenga-fee-letterhead .jenga-fee-identity {
+  display: grid !important;
+  grid-template-columns: 20mm minmax(0, 1fr) !important;
+  align-items: center !important;
+  justify-content: initial !important;
+  column-gap: 4mm !important;
+  row-gap: 2mm !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin: 0 0 3mm !important;
+  box-sizing: border-box !important;
+}
+.jenga-fee-letterhead .jenga-fee-identity > .fee-doc-crest,
+.jenga-official-fee-document .fee-doc-crest {
+  display: block !important;
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  width: 20mm !important;
+  height: 20mm !important;
+  min-width: 0 !important;
+  max-width: 20mm !important;
+  max-height: 20mm !important;
+  flex: none !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+.jenga-fee-letterhead .jenga-fee-identity > .invoice-brand {
+  display: block !important;
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  text-align: left !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+}
+.jenga-fee-letterhead .invoice-brand h1 {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 0 1.5mm !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+  line-height: 1.2 !important;
+}
+.jenga-fee-letterhead .invoice-brand p {
+  max-width: 100% !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+@media (max-width: 600px) {
+  .jenga-fee-letterhead .jenga-fee-identity {
+    grid-template-columns: 17mm minmax(0, 1fr) !important;
+    column-gap: 3mm !important;
+  }
+  .jenga-fee-letterhead .jenga-fee-identity > .fee-doc-crest,
+  .jenga-official-fee-document .fee-doc-crest {
+    width: 17mm !important;
+    height: 17mm !important;
+    max-width: 17mm !important;
+    max-height: 17mm !important;
+  }
+  .jenga-fee-letterhead .invoice-brand h1 {
+    font-size: 13pt !important;
+    line-height: 1.18 !important;
+  }
+}
+@media print {
+  .jenga-fee-letterhead .jenga-fee-identity {
+    display: grid !important;
+    grid-template-columns: 20mm minmax(0, 1fr) !important;
+    column-gap: 4mm !important;
+    align-items: center !important;
+  }
+  .jenga-fee-letterhead .jenga-fee-identity > .fee-doc-crest,
+  .jenga-official-fee-document .fee-doc-crest {
+    width: 20mm !important;
+    height: 20mm !important;
+    max-width: 20mm !important;
+    max-height: 20mm !important;
+  }
+}
+
+/* Class ranking: allow long classes and multiple streams to continue across A4 pages. */
+.ranking-analysis .rk-learner-table{width:100%;table-layout:auto;border-collapse:collapse}
+.ranking-analysis .rk-learner-table th,.ranking-analysis .rk-learner-table td{overflow-wrap:anywhere;word-break:normal}
+.ranking-analysis .rk-learner-table .rk-stream{font-weight:700;white-space:normal;min-width:48px}
+.ranking-analysis .rk-learner-table .rk-average-grade{font-weight:800;white-space:nowrap}
+@media print{
+  @page{size:A4 landscape;margin:7mm}
+  .ranking-analysis{height:auto!important;max-height:none!important;overflow:visible!important;break-inside:auto!important;page-break-inside:auto!important}
+  .ranking-analysis .rk-learner-panel{break-inside:auto!important;page-break-inside:auto!important}
+  .ranking-analysis .rk-learner-table{break-inside:auto!important;page-break-inside:auto!important}
+  .ranking-analysis .rk-learner-table thead{display:table-header-group!important}
+  .ranking-analysis .rk-learner-table tfoot{display:table-footer-group!important}
+  .ranking-analysis .rk-learner-table tr{break-inside:avoid!important;page-break-inside:avoid!important}
+  .ranking-analysis .rk-learner-table th,.ranking-analysis .rk-learner-table td{font-size:7px!important;padding:3px 4px!important}
+  .ranking-analysis .rk-learner-panel h3{break-after:avoid-page;page-break-after:avoid}
+}

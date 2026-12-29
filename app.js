@@ -2659,7 +2659,7 @@ function Rankings(){
   const exam=db.exams.find(x=>String(x.term)===String(db.settings.term)&&String(x.year)===String(db.settings.year))||db.exams[0]||{};
   const c=classes.includes("Grade 7")?"Grade 7":classes[0]||"";
   document.getElementById("content").innerHTML=`<div class="card ranking-page">
-    <div class="pagehero"><div><h2>Class Ranking & Exam Analysis</h2><p>One-page A4 class performance summary, grade distribution, subject results and intervention priorities.</p></div><span class="badge">A4 Summary</span></div>
+    <div class="pagehero"><div><h2>Class Ranking & Exam Analysis</h2><p>Multi-page A4 class ranking, grade distribution, subject results and intervention priorities.</p></div><span class="badge">A4 Report</span></div>
     <div class="formgrid no-print">${field("Assessment","rex",exam.id||"","select",db.exams.map(x=>x.id))}${field("Class","rc",c,"select",classes)}</div>
     <div class="toolbar no-print"><button onclick="renderOverallRanking()">Show Analysis</button><button class="light" onclick="printClassRankingA4()">🖨️ Print Full A4 Ranking</button><button class="success" onclick="downloadRankingPDF()">⬇️ Download Class Ranking (A4 PDF)</button><button class="success" onclick="downloadAllClassRankingsPDF()">⬇️ Download All Class Rankings</button><button class="success" onclick="publishCurrentClassRanking()">📢 Publish This Class Ranking to Parents Website</button><button class="light" onclick="publishAllClassRankingsToParents()">📢 Publish All Class Rankings</button></div>
     <div id="rankout" style="margin-top:15px"></div>
@@ -2698,7 +2698,7 @@ function renderOverallRanking(){
   const distribution=gradeInfo.map(g=>`<tr><td><span class="grade-dot" style="background:${g.color}"></span>${g.code}</td><td>${counts[g.code]}</td><td>${gradable?(counts[g.code]/gradable*100).toFixed(2):"0.00"}%</td><td>${g.label}</td></tr>`).join("");
   const subjectStats=subjects.map(subject=>{const vals=learners.map(l=>l.performance.find(x=>x.subject===subject)?.mark).filter(Number.isFinite);return {subject,avg:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0,n:vals.length}});
   const shortNames=subjects.map(subject=>subjectCode(subject));
-  const rows=learners.map(x=>`<tr><td class="rk-pos">${x.rank}</td><td class="rk-learner">${esc(x.l.name||"")}</td>${x.performance.map(y=>`<td>${y.mark===null?"—":Number(y.mark).toFixed(0)}</td>`).join("")}${Array.from({length:Math.max(0,9-x.performance.length)},()=>"<td>—</td>").join("")}<td class="rk-total">${x.total.toFixed(0)}</td><td>${x.avg.toFixed(2)}</td><td class="rk-grade" style="background:${gradeMeta(x.grade).color};color:${x.grade==="ME1"||x.grade==="ME2"||x.grade==="AE1"?"#172033":"#fff"}">${x.grade}</td><td class="rk-intervention">${x.intervention}</td></tr>`).join("");
+  const rows=learners.map(x=>`<tr><td class="rk-pos">${x.rank}</td><td class="rk-learner">${esc(x.l.name||"")}</td><td class="rk-stream">${esc(x.l.stream||"—")}</td>${x.performance.map(y=>`<td>${y.mark===null?"—":Number(y.mark).toFixed(0)}</td>`).join("")}${Array.from({length:Math.max(0,9-x.performance.length)},()=>"<td>—</td>").join("")}<td class="rk-total">${x.total.toFixed(0)}</td><td class="rk-average-grade">${x.avg.toFixed(2)} / ${x.grade}</td><td class="rk-grade" style="background:${gradeMeta(x.grade).color};color:${x.grade==="ME1"||x.grade==="ME2"||x.grade==="AE1"?"#172033":"#fff"}">${x.grade}</td><td class="rk-intervention">${x.intervention}</td></tr>`).join("");
   const top=learners[0],subjectBars=subjectStats.map(x=>`<div class="rk-bar-row"><span>${esc(subjectCode(x.subject))}</span><div><i style="width:${Math.max(0,Math.min(100,x.avg/50*100))}%"></i></div><b>${x.avg.toFixed(1)}</b></div>`).join("");
   const interventionGroups=[{code:"AE2",label:"AE2 — Approaching Expectations 2",action:"Targeted remediation, regular progress checks, peer support and focused practice."},{code:"BE1",label:"BE1 — Below Expectations 1",action:"Targeted remediation, regular progress checks, peer support and close monitoring."},{code:"BE2",label:"BE2 — Below Expectations 2",action:"Individual learning plans, focused teacher support, frequent assessment and parent/guardian follow-up."}];
   const interventions=interventionGroups.map(g=>{const n=learners.filter(x=>x.grade===g.code).length;return n?`<tr><td><b>${g.label}</b></td><td>${n}</td><td>${g.action}</td></tr>`:""}).join("");
@@ -2709,7 +2709,7 @@ function renderOverallRanking(){
     <div class="rk-kpis"><div><span>👥</span><small>LEARNERS</small><b>${learners.length}</b></div><div><span>📚</span><small>SUBJECTS</small><b>${subjects.length}</b></div><div><span>📈</span><small>HIGHEST TOTAL</small><b>${high} / ${maxTotal}</b></div><div><span>📉</span><small>LOWEST TOTAL</small><b>${low} / ${maxTotal}</b></div><div><span>⭐</span><small>HIGHEST SCORE/50</small><b>${top?top.avg.toFixed(2):"0.00"}</b></div><div><span>▦</span><small>CLASS AVG TOTAL</small><b>${classAvg.toFixed(1)}</b></div></div>
     <div class="rk-top-grid"><section class="rk-panel"><h3>GRADE DISTRIBUTION</h3><div class="rk-distribution"><div class="rk-donut" style="background:conic-gradient(${colors||"#e5e7eb 0 100%"})"><div><b>${learners.length}</b><span>LEARNERS</span></div></div><table><thead><tr><th>Grade</th><th>Learners</th><th>%</th><th>Interpretation</th></tr></thead><tbody>${distribution}<tr class="rk-total-row"><td>TOTAL</td><td>${learners.length}</td><td>100%</td><td>Assessed learners</td></tr></tbody></table></div></section><section class="rk-panel rk-scale"><h3>GRADING SCALE (OUT OF 50 MARKS)</h3><table><thead><tr><th>Grade</th><th>Marks</th><th>Interpretation</th></tr></thead><tbody>${scale}</tbody></table></section></div>
     <section class="rk-summary"><b>OVERALL CLASS PERFORMANCE:</b> ${esc(summaryText)}</section>
-    <section class="rk-panel rk-learner-panel"><h3>RANKED LEARNER PERFORMANCE TABLE</h3><table class="rk-learner-table"><thead><tr><th>Rank</th><th>Learner</th>${shortNames.map(n=>`<th>${esc(String(n).toUpperCase())}</th>`).join("")}${Array.from({length:Math.max(0,9-shortNames.length)},()=>"<th>—</th>").join("")}<th>Total<br>/${maxTotal}</th><th>Score/50</th><th>Grade</th><th>Intervention</th></tr></thead><tbody>${rows||`<tr><td colspan="15">No marks entered for this class and assessment.</td></tr>`}</tbody></table><p class="rk-footnote">Ranking uses average mark per learning area. Equal averages receive the same rank and the next rank is skipped. Subject abbreviations are shown in the header.</p></section>
+    <section class="rk-panel rk-learner-panel"><h3>RANKED LEARNER PERFORMANCE TABLE</h3><table class="rk-learner-table"><thead><tr><th>Rank</th><th>Learner</th><th>Stream</th>${shortNames.map(n=>`<th>${esc(String(n).toUpperCase())}</th>`).join("")}${Array.from({length:Math.max(0,9-shortNames.length)},()=>"<th>—</th>").join("")}<th>Total<br>/${maxTotal}</th><th>Average Grade</th><th>Grade</th><th>Intervention</th></tr></thead><tbody>${rows||`<tr><td colspan="16">No marks entered for this class and assessment.</td></tr>`}</tbody></table><p class="rk-footnote">Ranking uses average mark per learning area. Equal averages receive the same rank and the next rank is skipped. Subject abbreviations are shown in the header.</p></section>
     <div class="rk-bottom-grid"><section class="rk-panel"><h3>INTERVENTION PRIORITIES</h3><table><thead><tr><th>Priority group</th><th>Learners</th><th>Recommended action</th></tr></thead><tbody>${interventions||`<tr><td colspan="3">No learners currently fall in the intensive/priority support groups.</td></tr>`}</tbody></table></section><section class="rk-panel rk-notice"><h3>NOTICE BOARD SUMMARY</h3><p>${learners.length} learner(s) were assessed in ${subjects.length} learning areas, with a maximum possible total of ${maxTotal} marks.</p><ul>${gradeInfo.map(g=>`<li><span style="color:${g.color}">●</span> ${counts[g.code]} learner(s) (${gradable?(counts[g.code]/gradable*100).toFixed(2):"0.00"}%) — ${g.code} (${g.label})</li>`).join("")}</ul><b class="rk-message">✓ Key message: Every learner can improve. Use the grade distribution and intervention priorities to plan focused support.</b></section></div>
     <footer class="rk-footer">${esc(db.settings.motto||"STRIVE TO EXCEL")}</footer>
   </div>`;
@@ -2800,17 +2800,28 @@ function printClassRankingA4(){
 async function renderRankingToPdfPage(report,pdf,firstPage){
   const stage=document.createElement('div');
   stage.className='pdf-export-stage ranking-pdf-stage';
-  stage.style.cssText='position:fixed;left:0;top:0;width:794px;height:1123px;overflow:hidden;background:#fff;z-index:2147483000;';
+  stage.style.cssText='position:fixed;left:0;top:0;width:1123px;min-height:794px;overflow:visible;background:#fff;z-index:2147483000;';
   const clone=report.cloneNode(true);
   clone.removeAttribute('id');
-  clone.style.cssText='box-sizing:border-box;width:741px;height:1070px;max-width:none;margin:0 auto;padding:10px;overflow:hidden;zoom:1;transform:none;border:1px solid #cbd5e1;border-radius:4px;font-size:8px;line-height:1.12;background:#fff;color:#18223c;';
+  clone.style.cssText='box-sizing:border-box;width:1080px;max-width:none;height:auto;min-height:0;margin:0 auto;padding:12px;overflow:visible;zoom:1;transform:none;border:1px solid #cbd5e1;border-radius:4px;font-size:8px;line-height:1.12;background:#fff;color:#18223c;';
   stage.appendChild(clone);
   document.body.appendChild(stage);
   try{
-    const canvas=await html2canvas(stage,{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,width:794,height:1123,windowWidth:794,windowHeight:1123});
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const fullHeight=Math.max(clone.scrollHeight,794);
+    stage.style.height=fullHeight+'px';
+    const canvas=await html2canvas(stage,{scale:1.5,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,width:1123,height:fullHeight,windowWidth:1123,windowHeight:Math.max(794,fullHeight)});
     if(!canvas.width||!canvas.height)throw new Error('Empty ranking canvas');
-    if(!firstPage)pdf.addPage();
-    pdf.addImage(canvas.toDataURL('image/jpeg',.98),'JPEG',0,0,210,297,'FAST');
+    const pagePixelHeight=Math.floor(canvas.width*(210/297));
+    let page=0;
+    for(let y=0;y<canvas.height;y+=pagePixelHeight){
+      const slice=document.createElement('canvas');slice.width=canvas.width;slice.height=Math.min(pagePixelHeight,canvas.height-y);
+      const ctx=slice.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,slice.width,slice.height);ctx.drawImage(canvas,0,y,canvas.width,slice.height,0,0,canvas.width,slice.height);
+      if(page>0||!firstPage)pdf.addPage('a4','landscape');
+      const pageHeight=297*(slice.height/canvas.width);
+      pdf.addImage(slice.toDataURL('image/jpeg',.96),'JPEG',0,0,297,pageHeight,'FAST');
+      page++;
+    }
   }finally{stage.remove()}
 }
 
@@ -2821,8 +2832,8 @@ async function downloadRankingPDF(){
   const exam=db.exams.find(x=>x.id===v('rex'))||{};
   const className=(v('rc')||'class').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase();
   const term=(exam.term||db.settings.term||'term').replace(/[^a-z0-9]+/gi,'-').toLowerCase();
-  const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
-  try{await renderRankingToPdfPage(report,pdf,true);pdf.save(`class-ranking-${className}-${term}-${exam.year||db.settings.year||new Date().getFullYear()}.pdf`);audit('Class ranking A4 PDF downloaded for '+(v('rc')||'class'));toast('Downloaded one-page A4 class ranking');}
+  const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'landscape',compress:true});
+  try{await renderRankingToPdfPage(report,pdf,true);pdf.save(`class-ranking-${className}-${term}-${exam.year||db.settings.year||new Date().getFullYear()}.pdf`);audit('Class ranking A4 PDF downloaded for '+(v('rc')||'class'));toast('Downloaded multi-page A4 class ranking');}
   catch(err){console.error(err);toast('PDF generation failed. Use Print Full A4 Ranking.');}
 }
 
@@ -2833,7 +2844,7 @@ async function downloadAllClassRankingsPDF(){
   const targetClasses=classes.filter(c=>db.learners.some(l=>l.class===c&&l.status!=='Archived'&&db.marks.some(m=>m.learner===l.id&&m.exam===examId&&subjectsForPeriod(c,exam.year||db.settings.year,exam.term||db.settings.term).includes(m.subject))));
   if(!targetClasses.length){toast('No class has marks for this assessment');return}
   if(typeof html2canvas!=='function'||!window.jspdf?.jsPDF){toast('PDF tools are unavailable');return}
-  const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+  const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'landscape',compress:true});
   let first=true,count=0;
   try{
     for(const c of targetClasses){
