@@ -1208,7 +1208,43 @@ function parentPortalDocumentSnapshot(sourceHtml){
    }catch(e){console.warn("Could not inline one stylesheet for parent document",e);}
   }
  }catch(e){console.warn("Could not collect JengaEdu document styles",e);}
- const printCss=`@page{size:A4;margin:5mm}html,body{margin:0!important;padding:0!important;background:#fff!important;color:#172033!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{font-family:Arial,sans-serif}.a4-document{width:100%!important;max-width:100%!important;margin:0 auto!important;box-sizing:border-box!important;background:#fff!important;color:#172033!important}.a4-document *{box-sizing:border-box}.a4-document table{width:100%!important;max-width:100%!important;border-collapse:collapse!important}img{max-width:100%;height:auto}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}@media print{html,body{width:auto!important;overflow:visible!important}.a4-document{break-inside:auto;page-break-inside:auto}}`;
+ const printCss=`@page{size:A4 portrait;margin:12mm}
+html,body{margin:0!important;padding:0!important;background:#fff!important;color:#172033!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.45}
+.a4-document{width:100%!important;max-width:100%!important;margin:0 auto!important;box-sizing:border-box!important;background:#fff!important;color:#172033!important}
+.a4-document *{box-sizing:border-box}
+.a4-document table{width:100%!important;max-width:100%!important;border-collapse:collapse!important}
+.a4-document img{max-width:100%;height:auto}
+*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+.a4-document.tinet-invoice,.a4-document.fee-structure-sheet{padding:9mm!important;border:1px solid #dce5f0!important;border-radius:3mm!important;box-shadow:none!important}
+.tinet-invoice .invoice-head,.fee-structure-sheet .fee-official-header{display:block!important;text-align:center!important;border-bottom:3px solid #2456a6!important;padding:0 0 6mm!important;margin:0 0 5mm!important}
+.tinet-invoice .jenga-fee-identity,.fee-structure-sheet .fee-official-brand{display:flex!important;align-items:center!important;justify-content:center!important;gap:6mm!important;margin:0 auto 4mm!important}
+.tinet-invoice .jenga-fee-identity img,.fee-structure-sheet .fee-official-brand img{width:25mm!important;height:25mm!important;max-width:25mm!important;object-fit:contain!important;flex:0 0 25mm!important}
+.tinet-invoice .invoice-brand,.fee-structure-sheet .fee-official-school{flex:1 1 auto!important;min-width:0!important;text-align:left!important}
+.tinet-invoice .invoice-brand h1,.fee-structure-sheet .fee-official-school h1{font-size:21pt!important;line-height:1.15!important;letter-spacing:.2px!important;color:#173f73!important;margin:1mm 0 2mm!important;font-weight:800!important}
+.tinet-invoice .jenga-fee-country,.fee-structure-sheet .fee-official-country{font-size:8pt!important;letter-spacing:1.4px!important;color:#64748b!important;font-weight:700!important}
+.tinet-invoice .invoice-brand p,.fee-structure-sheet .fee-official-school div{font-size:9pt!important;color:#52627a!important;margin:1mm 0!important}
+.tinet-invoice .invoice-title,.fee-structure-sheet .fee-official-header h2{display:block!important;font-size:16pt!important;font-weight:900!important;letter-spacing:1.1px!important;color:#173f73!important;margin:3mm 0 0!important}
+.tinet-invoice .invoice-meta,.tinet-invoice .invoice-learner{display:flex!important;flex-wrap:wrap!important;justify-content:flex-start!important;gap:3mm 7mm!important;padding:4mm 2mm!important;border-bottom:1px solid #d7e0eb!important;font-size:10pt!important}
+.tinet-invoice .invoice-meta span,.tinet-invoice .invoice-learner span{min-width:35mm!important;overflow-wrap:anywhere!important}
+.tinet-invoice .invoice-section-title,.fee-structure-sheet .fee-official-payment h3{margin:6mm 0 2.5mm!important;padding:2.5mm 3mm!important;border-left:4px solid #0d9488!important;background:#edf8fa!important;color:#164e63!important;font-size:11pt!important;letter-spacing:.5px!important}
+.tinet-invoice table,.fee-structure-sheet table{font-size:10pt!important;margin:0 0 5mm!important;table-layout:fixed!important}
+.tinet-invoice th,.tinet-invoice td,.fee-structure-sheet th,.fee-structure-sheet td{border:1px solid #c5d1df!important;padding:3mm 2.5mm!important;line-height:1.35!important;vertical-align:middle!important;overflow-wrap:anywhere!important}
+.tinet-invoice th,.fee-structure-sheet th{background:#eaf1fb!important;color:#214a78!important;font-weight:800!important}
+.tinet-invoice tbody tr:nth-child(even),.fee-structure-sheet tbody tr:nth-child(even){background:#f8fafd!important}
+.tinet-invoice .invoice-totals{width:100%!important;margin:5mm 0!important;padding:5mm!important;background:#f1f6fc!important;border:1px solid #d9e5f2!important;border-left:5px solid #2456a6!important;border-radius:2mm!important;text-align:right!important}
+.tinet-invoice .invoice-totals p{font-size:10pt!important;margin:1.5mm 0!important}
+.tinet-invoice .invoice-totals h2{font-size:17pt!important;color:#a12d45!important;margin:3mm 0 0!important}
+.tinet-invoice .invoice-signatures,.fee-structure-sheet .fee-official-approval{display:flex!important;justify-content:space-between!important;align-items:flex-end!important;gap:12mm!important;margin:10mm 0 5mm!important;padding-top:4mm!important;border-top:1px solid #d7e0eb!important;font-size:9.5pt!important}
+.tinet-invoice .invoice-signatures>span,.fee-structure-sheet .fee-official-approval>div{flex:1 1 45%!important}
+.tinet-invoice .invoice-school-motto,.fee-structure-sheet .fee-official-footer{text-align:center!important;color:#64748b!important;border-top:1px solid #d7e0eb!important;padding-top:3mm!important;margin-top:5mm!important;font-size:8pt!important}
+.fee-structure-sheet .fee-official-period{font-size:10pt!important;color:#52627a!important;margin-top:2mm!important}
+.fee-structure-sheet .fee-official-class-note{font-size:10pt!important;margin:4mm 0!important}
+.fee-structure-sheet .fee-structure-total-row{background:#edf4ff!important;font-weight:800!important}
+.fee-structure-sheet .fee-official-payment{margin:6mm 0!important;padding:4mm!important;background:#f7fafc!important;border:1px solid #dce5ef!important;border-radius:2mm!important;text-align:left!important}
+.fee-structure-sheet .fee-official-payment p{margin:2mm 0!important;font-size:10pt!important}
+.fee-structure-sheet .fee-official-stamp{min-height:27mm!important;border:1.5px dashed #94a3b8!important;border-radius:2mm!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;color:#64748b!important}
+@media print{@page{size:A4 portrait;margin:12mm}html,body{width:auto!important;overflow:visible!important}.a4-document{break-inside:auto!important;page-break-inside:auto!important}.a4-document tr,.invoice-signatures,.fee-official-approval{break-inside:avoid!important;page-break-inside:avoid!important}}`;
  const style=`<style id="jengaedu-parent-document-styles">${css}\n${printCss}</style>`;
  const source=String(sourceHtml);
  if(/<html[\s>]/i.test(source)){
