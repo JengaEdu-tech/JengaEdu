@@ -1246,14 +1246,35 @@ async function ParentsWebsitePublishing(){
  */
 function parentPortalDocumentSnapshot(sourceHtml){
  if(!sourceHtml)return "";
+ /* Keep each parent publication self-contained without importing unrelated
+    application UI rules (including permission inbox / dashboard layouts). */
  let css="";
  try{
+  const parsed=document.implementation.createHTMLDocument("JengaEdu published document");
+  parsed.documentElement.innerHTML=/<html[\s>]/i.test(String(sourceHtml))
+   ? (String(sourceHtml).match(/<html[^>]*>([\s\S]*)<\/html>/i)?.[1]||String(sourceHtml))
+   : `<head></head><body>${String(sourceHtml)}</body>`;
+  const hasMatch=selector=>{
+   try{return !!parsed.querySelector(selector)}catch(e){return false}
+  };
+  const collectRules=rules=>{
+   let out="";
+   for(const rule of Array.from(rules||[])){
+    if(rule.type===1 && rule.selectorText){
+     const selectors=rule.selectorText.split(/,(?![^()]*\))/).map(x=>x.trim()).filter(Boolean);
+     if(selectors.some(hasMatch))out+=rule.cssText+"\n";
+    }else if(rule.cssRules){
+     const nested=collectRules(rule.cssRules);
+     if(nested)out+=`@media ${rule.conditionText||"all"}{${nested}}\n`;
+    }
+   }
+   return out;
+  };
   for(const sheet of Array.from(document.styleSheets||[])){
-   try{
-    for(const rule of Array.from(sheet.cssRules||[]))css+=rule.cssText+"\n";
-   }catch(e){console.warn("Could not inline one stylesheet for parent document",e);}
+   try{css+=collectRules(sheet.cssRules||[])}
+   catch(e){console.warn("Could not inline one stylesheet for parent document",e)}
   }
- }catch(e){console.warn("Could not collect JengaEdu document styles",e);}
+ }catch(e){console.warn("Could not collect document-specific JengaEdu styles",e);}
  const printCss=`@page{size:A4 portrait;margin:12mm}
 html,body{margin:0!important;padding:0!important;background:#fff!important;color:#172033!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.45}
