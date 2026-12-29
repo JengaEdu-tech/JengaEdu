@@ -57,6 +57,11 @@ async function resolveJengaTenantForCurrentHost(){
     const root=String(cfg.rootDomain||"jengaedu.co.ke").toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"").replace(/^www\./,"");
     const reserved=new Set(["www","app","admin","portal","owner","register"]);
     if(!host||host==="localhost"||host==="127.0.0.1")return null;
+    // GitHub Pages and preview hosts use the normal school-picker flow.
+    if(host==="github.io"||host.endsWith(".github.io")||
+       host==="pages.dev"||host.endsWith(".pages.dev")||
+       host==="vercel.app"||host.endsWith(".vercel.app")||
+       host==="netlify.app"||host.endsWith(".netlify.app"))return null;
     let isRoot=host===root||host==="www."+root;
     let slug="";
     if(!isRoot&&host.endsWith("."+root)){
