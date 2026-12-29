@@ -45,13 +45,54 @@ function initCloud(){
   }catch(e){console.error(e);return false}
 }
 
+
+// Tenant routing: school subdomains/custom domains are resolved by Supabase.
+// Configure the root domain in tenant-config.js; do not trust a hostname as a school ID.
+let jengaTenantResolution=null;
+async function resolveJengaTenantForCurrentHost(){
+  if(jengaTenantResolution)return jengaTenantResolution;
+  jengaTenantResolution=(async()=>{
+    const cfg=window.JENGAEDU_TENANT_CONFIG||{};
+    const host=String(location.hostname||"").toLowerCase().replace(/\.$/,"");
+    const root=String(cfg.rootDomain||"jengaedu.co.ke").toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"").replace(/^www\./,"");
+    const reserved=new Set(["www","app","admin","portal","owner","register"]);
+    if(!host||host==="localhost"||host==="127.0.0.1")return null;
+    let isRoot=host===root||host==="www."+root;
+    let slug="";
+    if(!isRoot&&host.endsWith("."+root)){
+      const label=host.slice(0,-(root.length+1)).split(".").pop();
+      if(!reserved.has(label))slug=label;
+    }
+    // A non-root hostname is treated as a custom domain or tenant subdomain.
+    if(!slug&&!isRoot&&host!==("app."+root)&&host!==("admin."+root)&&host!==("portal."+root)&&host!==("www."+root)){
+      // custom domains are resolved by exact hostname in the database
+    }else if(!slug)return null;
+    if(!cloud) return null;
+    const {data,error}=await cloud.rpc("resolve_school_for_host",{
+      p_host:host,
+      p_root_domain:root
+    });
+    if(error){
+      console.warn("JengaEdu tenant lookup unavailable:",error.message);
+      throw new Error("This school URL is not configured yet. Ask the JengaEdu platform administrator to finish its domain setup.");
+    }
+    const row=Array.isArray(data)?data[0]:data;
+    if(!row||row.status!=="active")throw new Error("This school URL is not linked to an active JengaEdu school.");
+    return row;
+  })();
+  try{return await jengaTenantResolution;}catch(e){jengaTenantResolution=null;throw e;}
+}
+
 async function fetchSchoolMemberships(userId,onlySchoolId=null){
   if(!cloud||!userId)throw new Error("Supabase session is not ready");
   let q=cloud.from("school_memberships").select("school_id,role,status,schools!inner(id,name,status)").eq("user_id",userId);
   if(onlySchoolId)q=q.eq("school_id",onlySchoolId);
   const {data,error}=await q.order("created_at",{ascending:true});
   if(error)throw error;
-  return (data||[]).filter(m=>m.status==="active"&&m.schools?.status==="active");
+  const active=(data||[]).filter(m=>m.status==="active"&&m.schools?.status==="active");
+  const tenant=await resolveJengaTenantForCurrentHost();
+  if(tenant)return active.filter(m=>String(m.school_id)===String(tenant.id));
+  return active;
 }
 function activeSchoolStorageKey(userId=cloudUser?.id||"anonymous"){return `jengaedu_active_school_id_${String(userId)}`;}
 function preferredSchoolMembership(memberships){
