@@ -2132,9 +2132,18 @@ function stat(a,b,c){return `<div class="card stat"><h3>${c} ${a}</h3><div class
 function dashboard(){
   normalizeDbShape();
   const paid=db.payments.filter(p=>p.term===db.settings.term&&String(p.year)===String(db.settings.year)).reduce((a,b)=>a+Number(b.amount||0),0);
-  const expected=db.learners.reduce((a,l)=>a+feeFor(l.class),0);
   const schoolName=activeSchool?.name||db.settings.school||"Your School";
   const primary=db.learners.filter(l=>!ecde.includes(l.class)&&!junior.includes(l.class)&&!senior.includes(l.class)).length;
+  const enabledSections=Object.entries(db.settings.sectionStructure?.enabled||{}).filter(([,on])=>on).map(([name])=>name);
+  const visibleClasses=[...(enabledSections.includes("ECDE")?ecde:[]),...(enabledSections.includes("Primary")?classes.filter(c=>!ecde.includes(c)&&!junior.includes(c)&&!senior.includes(c)):[]),...(enabledSections.includes("Junior")?junior:[]),...(enabledSections.includes("Senior Secondary")?senior:[])];
+  const visibleLearners=db.learners.filter(l=>visibleClasses.includes(l.class));
+  const expected=visibleLearners.reduce((a,l)=>a+feeFor(l.class),0);
+  const visibleSectionCounts=[
+    ["ECDE","🌱",db.learners.filter(l=>ecde.includes(l.class)).length],
+    ["Primary","📚",primary],
+    ["Junior","🎓",db.learners.filter(l=>junior.includes(l.class)).length],
+    ["Senior Secondary","🏫",db.learners.filter(l=>senior.includes(l.class)).length]
+  ].filter(([name])=>enabledSections.includes(name));
   const outstanding=Math.max(expected-paid,0);
   document.getElementById("content").innerHTML=`
   <section class="jd-welcome">
@@ -2150,7 +2159,7 @@ function dashboard(){
   <section class="jd-section">
     <div class="jd-section-head"><div><span class="jd-eyebrow">YOUR SCHOOL</span><h2>School at a glance</h2></div><span class="jd-section-note">Current academic period</span></div>
     <div class="jd-metrics">
-      <article class="jd-metric jd-metric-blue"><span class="jd-metric-icon">♙</span><span class="jd-metric-label">Total learners</span><strong>${db.learners.length.toLocaleString("en-KE")}</strong><small>Across all school sections</small></article>
+      <article class="jd-metric jd-metric-blue"><span class="jd-metric-icon">♙</span><span class="jd-metric-label">Total learners</span><strong>${visibleLearners.length.toLocaleString("en-KE")}</strong><small>Across ${enabledSections.length} enabled section${enabledSections.length===1?"":"s"}</small></article>
       <article class="jd-metric jd-metric-teal"><span class="jd-metric-icon">♧</span><span class="jd-metric-label">Teachers</span><strong>${db.teachers.length.toLocaleString("en-KE")}</strong><small>Teaching team records</small></article>
       <article class="jd-metric jd-metric-purple"><span class="jd-metric-icon">KSh</span><span class="jd-metric-label">Fees collected</span><strong>KSh ${paid.toLocaleString("en-KE")}</strong><small>${esc(db.settings.term)} · ${esc(db.settings.year)}</small></article>
       <article class="jd-metric jd-metric-orange"><span class="jd-metric-icon">↗</span><span class="jd-metric-label">Outstanding fees</span><strong>KSh ${outstanding.toLocaleString("en-KE")}</strong><small>Estimated current balance</small></article>
@@ -2164,7 +2173,7 @@ function dashboard(){
     </div>
     <div class="jv7-insight-card">
       <span class="jv7-insight-label">Learner to teacher ratio</span>
-      <strong>${db.teachers.length?`1 : ${(db.learners.length/db.teachers.length).toFixed(1)}`:"Not available"}</strong>
+      <strong>${db.teachers.length?`1 : ${(visibleLearners.length/db.teachers.length).toFixed(1)}`:"Not available"}</strong>
       <small>${db.teachers.length?"Calculated from current learner and teacher registers":"Add teacher records to calculate this indicator."}</small>
     </div>
     <div class="jv7-insight-card">
@@ -2174,15 +2183,7 @@ function dashboard(){
     </div>
   </section>
 
-  <section class="jd-section">
-    <div class="jd-section-head"><div><span class="jd-eyebrow">ENROLMENT</span><h2>Learners by school section</h2></div><span class="jd-section-note">All education levels</span></div>
-    <div class="jd-section-counts">
-      <div><span>🌱</span><label>ECDE</label><strong>${db.learners.filter(l=>ecde.includes(l.class)).length}</strong></div>
-      <div><span>📚</span><label>Primary</label><strong>${primary}</strong></div>
-      <div><span>🎓</span><label>Junior</label><strong>${db.learners.filter(l=>junior.includes(l.class)).length}</strong></div>
-      <div><span>🏫</span><label>Senior Secondary</label><strong>${db.learners.filter(l=>senior.includes(l.class)).length}</strong></div>
-    </div>
-  </section>
+  ${visibleSectionCounts.length>1?`<section class="jd-section"><div class="jd-section-head"><div><span class="jd-eyebrow">ENROLMENT</span><h2>Learners by school section</h2></div><span class="jd-section-note">Enabled sections only</span></div><div class="jd-section-counts">${visibleSectionCounts.map(([name,emoji,count])=>`<div><span>${emoji}</span><label>${esc(name)}</label><strong>${count}</strong></div>`).join("")}</div></section>`:""}
 
   <section class="jd-section">
     <div class="jd-section-head"><div><span class="jd-eyebrow">TAKE ACTION</span><h2>Quick actions</h2></div><span class="jd-section-note">Common school tasks</span></div>
@@ -2205,7 +2206,7 @@ function dashboard(){
   </section>`;
   if(typeof Chart!=="undefined"){
     const classCanvas=document.getElementById("classChart"),feeCanvas=document.getElementById("feeChart");
-    if(classCanvas)new Chart(classCanvas,{type:"bar",data:{labels:classes,datasets:[{label:"Learners",data:classes.map(c=>db.learners.filter(l=>l.class===c).length),backgroundColor:"#4775e8",borderRadius:8,maxBarThickness:34}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:"#edf0f6"}}}}});
+    if(classCanvas)new Chart(classCanvas,{type:"bar",data:{labels:visibleClasses,datasets:[{label:"Learners",data:visibleClasses.map(c=>visibleLearners.filter(l=>l.class===c).length),backgroundColor:"#4775e8",borderRadius:8,maxBarThickness:34}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:"#edf0f6"}}}}});
     if(feeCanvas)new Chart(feeCanvas,{type:"doughnut",data:{labels:["Collected","Outstanding"],datasets:[{data:[paid,outstanding],backgroundColor:["#18a889","#f0a34a"],borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:"72%",plugins:{legend:{position:"bottom",labels:{usePointStyle:true,boxWidth:8,padding:18}}}}});
   }
 }
@@ -4607,21 +4608,28 @@ function applyRegisteredSchoolType(){
   const aliases={
     "secondary":"Senior Secondary","secondary school":"Senior Secondary","senior secondary":"Senior Secondary",
     "senior secondary school":"Senior Secondary","primary school":"Primary",
-    "primary & junior school":"Primary + Junior","junior school":"Junior",
-    "ecde":"ECDE","ecde school":"ECDE"
+    "primary & junior school":"Primary + Junior","primary + junior":"Primary + Junior","junior school":"Junior",
+    "ecde":"ECDE","ecde school":"ECDE","comprehensive":"All Sections","all sections":"All Sections","all":"All Sections"
   };
-  const type=aliases[raw]||"";
+  const parts=raw.split(/[,;+]/).map(x=>x.trim()).filter(Boolean);
+  const mapped=parts.map(x=>aliases[x]||({"primary":"Primary","junior":"Junior","senior secondary":"Senior Secondary"}[x]||""));
+  const type=aliases[raw]|| (mapped.length?mapped.join(" + "):"");
   if(!type)return false;
   const defs={"ECDE":["PP1","PP2"],"Primary":["Grade 1","Grade 2","Grade 3","Grade 4","Grade 5","Grade 6"],"Junior":["Grade 7","Grade 8","Grade 9"],"Senior Secondary":["Grade 10","Grade 11","Grade 12"]};
   const enabled={"ECDE":false,"Primary":false,"Junior":false,"Senior Secondary":false};
-  if(type==="Primary + Junior"){enabled.Primary=true;enabled.Junior=true;}else enabled[type]=true;
+  if(type==="All Sections"||/comprehensive/.test(raw))Object.keys(enabled).forEach(k=>enabled[k]=true);
+  else for(const item of mapped.length?mapped:[type]){if(item==="Primary + Junior"){enabled.Primary=true;enabled.Junior=true;}else if(enabled[item]!==undefined)enabled[item]=true;}
   const st=db.settings.sectionStructure&&typeof db.settings.sectionStructure==="object"?db.settings.sectionStructure:{};
+  // Do not overwrite an administrator's later section changes on subsequent logins.
+  if(st.onboardingComplete===true)return false;
   st.version=1;st.onboardingComplete=true;st.enabled=enabled;st.classes=defs;
   st.teacherAccess=st.teacherAccess&&typeof st.teacherAccess==="object"?st.teacherAccess:{};
   st.parentVisibility={"ECDE":enabled.ECDE,"Primary":enabled.Primary,"Junior":enabled.Junior,"Senior Secondary":enabled["Senior Secondary"]};
   st.separateFinance=st.separateFinance&&typeof st.separateFinance==="object"?st.separateFinance:{};
   st.sectionNames=st.sectionNames&&typeof st.sectionNames==="object"?st.sectionNames:{};
-  st.lockedToRegisteredType=true;
+  // Registration establishes the initial structure, but administrators may later
+  // expand it to all sections from Settings without changing the school's account.
+  st.lockedToRegisteredType=false;
   db.settings.sectionStructure=st;
   db.settings.schoolType=type;
   return true;
@@ -4697,20 +4705,22 @@ function applyRegisteredSchoolType(){
     card.className="card jenga-section-architecture";
     card.innerHTML=`<h2>School structure &amp; section controls</h2>
       <p>Enable only the sections operated by this institution. Disabled sections are hidden from the workspace and parent portal. Existing learner and academic records are preserved.</p>
-      <div class="grid">${SECTION_LABELS.map(sec=>`<div class="card" style="${st.lockedToRegisteredType&&!st.enabled[sec]?"display:none":""}"><label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" data-section-enable="${esc(sec)}" ${st.enabled[sec]?"checked":""} ${st.lockedToRegisteredType?"disabled":""}> ${esc(sec)}</label>
+      <div class="grid">${SECTION_LABELS.map(sec=>`<div class="card" data-section-settings-card="${esc(sec)}" style="${st.enabled[sec]?"":"display:none"}"><label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" data-section-enable="${esc(sec)}" ${st.enabled[sec]?"checked":""}> ${esc(sec)}</label>
       <div style="margin-top:10px">${SECTION_DEFS[sec].map(c=>`<label style="display:inline-flex;gap:5px;margin:5px 10px 5px 0"><input type="checkbox" data-section-class="${esc(sec)}" value="${esc(c)}" ${(st.classes[sec]||[]).includes(c)?"checked":""}>${esc(c)}</label>`).join("")}</div>
       <label style="display:flex;gap:8px;margin-top:10px"><input type="checkbox" data-section-finance="${esc(sec)}" ${st.separateFinance[sec]?"checked":""}> Keep separate financial records</label>
       <label style="display:flex;gap:8px;margin-top:8px"><input type="checkbox" data-section-parent="${esc(sec)}" ${st.parentVisibility[sec]?"checked":""}> Show this section in parent portal</label></div>`).join("")}</div>
+      <button type="button" class="light" onclick="toggleAdditionalSchoolSections()">＋ Add / view other school sections</button>
       <h3>Teacher section access</h3><p>Choose the sections each teacher is authorised to access. If no grants are configured, existing teacher access is preserved.</p>
       <div class="tablewrap"><table class="table"><thead><tr><th>Teacher</th>${SECTION_LABELS.map(sec=>`<th>${esc(sec)}</th>`).join("")}</tr></thead><tbody>${(db.teachers||[]).map((t,i)=>`<tr><td>${esc(t.name||t.fullName||("Teacher "+(i+1)))}</td>${SECTION_LABELS.map(sec=>`<td><input type="checkbox" data-teacher-section="${i}" value="${esc(sec)}" ${(Array.isArray(t.sections||t.sectionAccess)?(t.sections||t.sectionAccess):[]).includes(sec)?"checked":""}></td>`).join("")}</tr>`).join("")||`<tr><td colspan="5">Add teachers before assigning section access.</td></tr>`}</tbody></table></div>
       <div class="toolbar"><button type="button" onclick="saveJengaSectionStructure()">Save school structure</button><span class="small">At least one section must be enabled before staff can use academic modules.</span></div>`;
     const settingsPanel=document.getElementById("content");
     if(settingsPanel) settingsPanel.appendChild(card);
   }
+  window.toggleAdditionalSchoolSections=function(){document.querySelectorAll("[data-section-settings-card]").forEach(el=>{el.style.display=el.style.display==="none"?"":"none";});};
   window.saveJengaSectionStructure=function(){
     ensureStructure();
     const st=db.settings.sectionStructure;
-    if(!st.lockedToRegisteredType)document.querySelectorAll("[data-section-enable]").forEach(el=>st.enabled[el.dataset.sectionEnable]=el.checked);
+    document.querySelectorAll("[data-section-enable]").forEach(el=>st.enabled[el.dataset.sectionEnable]=el.checked);
     for(const sec of SECTION_LABELS){
       const selected=[...document.querySelectorAll("[data-section-class]:checked")].filter(x=>x.dataset.sectionClass===sec).map(x=>x.value);
       if(st.enabled[sec] && !selected.length){toast(`Select at least one grade/class for ${sec}`);return;}
@@ -4748,6 +4758,8 @@ function applyRegisteredSchoolType(){
     const sectionOptionMap={"ECDE":"ECDE","Primary":"Primary","Primary School":"Primary","Junior":"Junior","Junior School":"Junior","Senior":"Senior Secondary","Senior School":"Senior Secondary","Senior Secondary":"Senior Secondary"};
     document.querySelectorAll("select").forEach(sel=>[...sel.options].forEach(opt=>{const sec=sectionOptionMap[String(opt.value||opt.textContent||"").trim()];if(sec)opt.hidden=!sectionEnabled(sec);}));
     document.querySelectorAll("[data-school-section]").forEach(el=>{el.style.display=sectionEnabled(el.dataset.schoolSection)?"":"none";});
+    // Hide explicit section-labelled navigation and dashboard tiles for unselected divisions.
+    document.querySelectorAll("[data-section-nav]").forEach(el=>{el.style.display=sectionEnabled(el.dataset.sectionNav)?"":"none";});
     document.querySelectorAll(".trip-target-class").forEach(el=>{el.disabled=!allowedClasses().includes(el.value);el.closest("label")?.style.setProperty("display",allowedClasses().includes(el.value)?"":"none");});
     const title=document.getElementById("period");
     if(title && enabled.length) title.title="Enabled sections: "+enabled.join(", ");
