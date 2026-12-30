@@ -90,7 +90,7 @@ async function resolveJengaTenantForCurrentHost(){
 
 async function fetchSchoolMemberships(userId,onlySchoolId=null){
   if(!cloud||!userId)throw new Error("Supabase session is not ready");
-  let q=cloud.from("school_memberships").select("school_id,role,status,schools!inner(id,name,status)").eq("user_id",userId);
+  let q=cloud.from("school_memberships").select("school_id,role,status,schools!inner(id,name,status,school_type)").eq("user_id",userId);
   if(onlySchoolId)q=q.eq("school_id",onlySchoolId);
   const {data,error}=await q.order("created_at",{ascending:true});
   if(error)throw error;
@@ -122,7 +122,7 @@ function renderJengaSidebarIdentity(){
 async function activateSchoolMembership(membership,{navigate=true}={}){
   if(!membership?.school_id||!membership.schools?.id)throw new Error("A valid active school membership is required");
   stopCloudRefresh();
-  activeSchool={id:membership.school_id,name:membership.schools.name,role:membership.role};
+  activeSchool={id:membership.school_id,name:membership.schools.name,role:membership.role,school_type:membership.schools.school_type||"Comprehensive"};
   SHARED_STATE_ID=membership.school_id;cloudStaffRole=membership.role;
   renderJengaSidebarIdentity();
   renderJengaSidebarIdentity();
@@ -132,7 +132,7 @@ async function activateSchoolMembership(membership,{navigate=true}={}){
   // Clear the previous school's in-memory records before attempting the next load.
   db=createFreshSchoolWorkspace(activeSchool.name);localStorage.setItem(KEY,JSON.stringify(db));
   subscriptionRestricted=await checkSubscriptionAccess(activeSchool.id);
-  if(!subscriptionRestricted){cloudReady=await cloudLoad();if(cloudReady){startCloudRefresh();if(localStorage.getItem("jengaedu_sync_pending")==="true")setTimeout(()=>syncOfflineSnapshot(),250);}}
+  if(!subscriptionRestricted){cloudReady=await cloudLoad();if(cloudReady){if(applyRegisteredSchoolType())await cloudSave(true);startCloudRefresh();if(localStorage.getItem("jengaedu_sync_pending")==="true")setTimeout(()=>syncOfflineSnapshot(),250);}}
   if(currentUser){currentUser.role=membership.role;}
   if(navigate&&document.getElementById("app")&&!document.getElementById("app").classList.contains("hidden")){
     await refreshStaffNavVisibility();
@@ -204,7 +204,7 @@ async function cloudLogin(email,password){
   // Distinguish pending approval from missing/suspended memberships.
   if(!memberships.length){
     const {data:rows,error:membershipError}=await cloud.from("school_memberships")
-      .select("school_id,role,status,schools!inner(id,name,status)")
+      .select("school_id,role,status,schools!inner(id,name,status,school_type)")
       .eq("user_id",data.user.id);
     if(membershipError){await cloud.auth.signOut();cloudUser=null;return{error:"Could not check your school application: "+membershipError.message};}
     const pending=(rows||[]).find(m=>m.status==="active"&&m.schools?.status==="pending");
@@ -214,7 +214,7 @@ async function cloudLogin(email,password){
     return{error:suspended?"Your school membership is currently inactive. Contact your school administrator or JengaEdu support.":"This account has no school membership in this Supabase project. Check that the website is connected to the correct Supabase project, or ask your school administrator to invite this email address."};
   }
   const membership=preferredSchoolMembership(memberships);
-  activeSchool={id:membership.school_id,name:membership.schools.name,role:membership.role};
+  activeSchool={id:membership.school_id,name:membership.schools.name,role:membership.role,school_type:membership.schools.school_type||"Comprehensive"};
   SHARED_STATE_ID=membership.school_id;cloudStaffRole=membership.role;
   localStorage.setItem(activeSchoolStorageKey(cloudUser?.id),String(membership.school_id));
   const switchButton=document.getElementById("schoolWorkspaceSwitch");if(switchButton)switchButton.textContent="⇄ "+activeSchool.name;
@@ -807,7 +807,7 @@ async function login(){
  stopCloudRefresh();db=createFreshSchoolWorkspace(activeSchool.name);localStorage.setItem(KEY,JSON.stringify(db));
  cloudReady=false;
  await checkSubscriptionAccess(activeSchool.id);
- if(!subscriptionRestricted){cloudReady=await cloudLoad();}else{cloudReady=false;}
+ if(!subscriptionRestricted){cloudReady=await cloudLoad();if(cloudReady&&applyRegisteredSchoolType())await cloudSave(true);}else{cloudReady=false;}
  if(!subscriptionRestricted)startCloudRefresh();
  currentUser={username:cloudUser.user_metadata?.full_name||"Authenticated staff",role:cloudStaffRole||"Authenticated User",id:cloudUser.id};
  renderJengaSidebarIdentity();
@@ -4599,6 +4599,34 @@ try {
 }
 
 
+/* Apply the school type recorded at registration to the workspace structure.
+   This is a tenant-level boundary, not merely a visual preference. */
+function applyRegisteredSchoolType(){
+  if(!db?.settings||!activeSchool)return false;
+  const raw=String(activeSchool.school_type||"").trim().toLowerCase();
+  const aliases={
+    "secondary":"Senior Secondary","secondary school":"Senior Secondary","senior secondary":"Senior Secondary",
+    "senior secondary school":"Senior Secondary","primary school":"Primary",
+    "primary & junior school":"Primary + Junior","junior school":"Junior",
+    "ecde":"ECDE","ecde school":"ECDE"
+  };
+  const type=aliases[raw]||"";
+  if(!type)return false;
+  const defs={"ECDE":["PP1","PP2"],"Primary":["Grade 1","Grade 2","Grade 3","Grade 4","Grade 5","Grade 6"],"Junior":["Grade 7","Grade 8","Grade 9"],"Senior Secondary":["Grade 10","Grade 11","Grade 12"]};
+  const enabled={"ECDE":false,"Primary":false,"Junior":false,"Senior Secondary":false};
+  if(type==="Primary + Junior"){enabled.Primary=true;enabled.Junior=true;}else enabled[type]=true;
+  const st=db.settings.sectionStructure&&typeof db.settings.sectionStructure==="object"?db.settings.sectionStructure:{};
+  st.version=1;st.onboardingComplete=true;st.enabled=enabled;st.classes=defs;
+  st.teacherAccess=st.teacherAccess&&typeof st.teacherAccess==="object"?st.teacherAccess:{};
+  st.parentVisibility={"ECDE":enabled.ECDE,"Primary":enabled.Primary,"Junior":enabled.Junior,"Senior Secondary":enabled["Senior Secondary"]};
+  st.separateFinance=st.separateFinance&&typeof st.separateFinance==="object"?st.separateFinance:{};
+  st.sectionNames=st.sectionNames&&typeof st.sectionNames==="object"?st.sectionNames:{};
+  st.lockedToRegisteredType=true;
+  db.settings.sectionStructure=st;
+  db.settings.schoolType=type;
+  return true;
+}
+
 /* ================= JENGAEDU MULTI-SECTION SCHOOL ARCHITECTURE =================
    Additive controls: one codebase, per-school structure, section-scoped navigation,
    grade/class availability, teacher section grants and parent publication controls.
@@ -4669,7 +4697,7 @@ try {
     card.className="card jenga-section-architecture";
     card.innerHTML=`<h2>School structure &amp; section controls</h2>
       <p>Enable only the sections operated by this institution. Disabled sections are hidden from the workspace and parent portal. Existing learner and academic records are preserved.</p>
-      <div class="grid">${SECTION_LABELS.map(sec=>`<div class="card"><label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" data-section-enable="${esc(sec)}" ${st.enabled[sec]?"checked":""}> ${esc(sec)}</label>
+      <div class="grid">${SECTION_LABELS.map(sec=>`<div class="card" style="${st.lockedToRegisteredType&&!st.enabled[sec]?"display:none":""}"><label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" data-section-enable="${esc(sec)}" ${st.enabled[sec]?"checked":""} ${st.lockedToRegisteredType?"disabled":""}> ${esc(sec)}</label>
       <div style="margin-top:10px">${SECTION_DEFS[sec].map(c=>`<label style="display:inline-flex;gap:5px;margin:5px 10px 5px 0"><input type="checkbox" data-section-class="${esc(sec)}" value="${esc(c)}" ${(st.classes[sec]||[]).includes(c)?"checked":""}>${esc(c)}</label>`).join("")}</div>
       <label style="display:flex;gap:8px;margin-top:10px"><input type="checkbox" data-section-finance="${esc(sec)}" ${st.separateFinance[sec]?"checked":""}> Keep separate financial records</label>
       <label style="display:flex;gap:8px;margin-top:8px"><input type="checkbox" data-section-parent="${esc(sec)}" ${st.parentVisibility[sec]?"checked":""}> Show this section in parent portal</label></div>`).join("")}</div>
@@ -4682,7 +4710,7 @@ try {
   window.saveJengaSectionStructure=function(){
     ensureStructure();
     const st=db.settings.sectionStructure;
-    document.querySelectorAll("[data-section-enable]").forEach(el=>st.enabled[el.dataset.sectionEnable]=el.checked);
+    if(!st.lockedToRegisteredType)document.querySelectorAll("[data-section-enable]").forEach(el=>st.enabled[el.dataset.sectionEnable]=el.checked);
     for(const sec of SECTION_LABELS){
       const selected=[...document.querySelectorAll("[data-section-class]:checked")].filter(x=>x.dataset.sectionClass===sec).map(x=>x.value);
       if(st.enabled[sec] && !selected.length){toast(`Select at least one grade/class for ${sec}`);return;}
@@ -4716,6 +4744,11 @@ try {
       if(!opts.some(o=>SECTION_DEFS[sectionOfClass(o.value)]?.includes(o.value)))return;
       opts.forEach(o=>{if(o.value && SECTION_LABELS.some(sec=>SECTION_DEFS[sec].includes(o.value)))o.hidden=!allowedClasses().includes(o.value);});
     });
+    // Filter section selectors and class pickers across all modules, not only core academic forms.
+    const sectionOptionMap={"ECDE":"ECDE","Primary":"Primary","Primary School":"Primary","Junior":"Junior","Junior School":"Junior","Senior":"Senior Secondary","Senior School":"Senior Secondary","Senior Secondary":"Senior Secondary"};
+    document.querySelectorAll("select").forEach(sel=>[...sel.options].forEach(opt=>{const sec=sectionOptionMap[String(opt.value||opt.textContent||"").trim()];if(sec)opt.hidden=!sectionEnabled(sec);}));
+    document.querySelectorAll("[data-school-section]").forEach(el=>{el.style.display=sectionEnabled(el.dataset.schoolSection)?"":"none";});
+    document.querySelectorAll(".trip-target-class").forEach(el=>{el.disabled=!allowedClasses().includes(el.value);el.closest("label")?.style.setProperty("display",allowedClasses().includes(el.value)?"":"none");});
     const title=document.getElementById("period");
     if(title && enabled.length) title.title="Enabled sections: "+enabled.join(", ");
   }
