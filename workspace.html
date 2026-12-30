@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="jengaedu-v6.css?v=20261215-v6-accessibility">
   <link rel="stylesheet" href="jengaedu-v7.css?v=20261224-competition">
   <link rel="stylesheet" href="jengaedu-v10-premium.css?v=20261226-v10-premium">
-  <link rel="stylesheet" href="jengaedu-sidebar-spacing-fix.css?v=20261230-nav-spacing-1">
+  <link rel="stylesheet" href="jengaedu-sidebar-spacing-fix.css?v=20261230-v13-2">
   <style>button,a,[role="button"],input,select,textarea{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.58}.tablewrap{max-width:100%;-webkit-overflow-scrolling:touch}.toolbar button{min-height:40px;pointer-events:auto}</style>
 
 <style>
@@ -143,65 +143,45 @@
         <span class="jd-support-icon">?</span><span><strong>Need help?</strong><small>Chat with JengaEdu support</small></span><span class="jd-support-arrow">↗</span>
       </a>
 
-      <div class="sectiontag">Main</div>
-      <div class="nav">
+      <details class="jdu-nav-group" open><summary>Overview<span>⌄</span></summary><div class="nav">
         <button data-page="Dashboard" onclick="show('Dashboard')">🏠 Dashboard</button>
         <button data-page="SchoolCommandCentre" onclick="show(&quot;SchoolCommandCentre&quot;)">🧭 School Command Centre</button>
-        <button data-page="TransportManagement" onclick="show('TransportManagement')">🚌 Transport &amp; Trips</button>
-        <button data-page="Learners" onclick="show('Learners')">👨‍🎓 Learners</button>
-        <button data-page="Alumni" onclick="show('Alumni')">🎓 Alumni</button>
-        <button data-page="Teachers" onclick="show('Teachers')">👩‍🏫 Teachers</button>
-        <button data-page="StaffManagement" onclick="show('StaffManagement')" id="staffManagementNav" style="display:none">📨 Staff Management</button>
+      </div></details>
+      <details class="jdu-nav-group"><summary>Learners &amp; Staff<span>⌄</span></summary><div class="nav">
+        <button data-page="Learners" onclick="show('Learners')">👨‍🎓 Learners</button><button data-page="Alumni" onclick="show('Alumni')">🎓 Alumni</button>
+        <button data-page="Teachers" onclick="show('Teachers')">👩‍🏫 Teachers</button><button data-page="StaffManagement" onclick="show('StaffManagement')" id="staffManagementNav" style="display:none">📨 Staff Management</button>
         <button data-page="StaffAttendance" onclick="show('StaffAttendance')">🕘 Staff Check-in / Check-out</button>
-      </div>
-
-      <div class="sectiontag">Academic</div>
-      <div class="nav">
-        <button data-page="TeacherPerformance" onclick="show('TeacherPerformance')">📘 Teacher Performance &amp; Curriculum Coverage</button>
-        <button data-page="Marks" onclick="show('Marks')">✏️ Marks</button>
-        <button data-page="Exams" onclick="show('Exams')">📝 Exams</button>
-        <button data-page="QuestionPapers" onclick="show('QuestionPapers')">🤖 AI Question Papers</button>
-        <a class="nav-link" href="./jengaedu-lesson-ai-video/" target="_blank" rel="noopener noreferrer">🎬 AI Lesson Video Generator ↗</a>
-        <button data-page="LibraryInventory" onclick="show('LibraryInventory')">📚 Library &amp; Inventory</button>
-        <button data-page="SportsGames" onclick="show('SportsGames')">🏅 Sports &amp; Games</button>
-        <a class="nav-link" href="./Tpad/" target="_blank" rel="noopener noreferrer">🧑‍🏫 TPAD Assistant ↗</a>
-        <button data-page="Rankings" onclick="show('Rankings')">🏆 Rankings</button>
-        <button data-page="AssessmentAnalysis" onclick="show('AssessmentAnalysis')">📈 KJSEA • KPSEA • KCSE Analysis</button>
-        <button data-page="Attendance" onclick="show('Attendance')">📋 Attendance</button>
-        <button data-page="Reports" onclick="show('Reports')">📄 Reports</button>
-        <button data-page="Performance" onclick="show('Performance')">📊 Performance</button>
-      </div>
-
-      <div class="sectiontag">Subscription</div>
-      <div class="nav">
-        <button data-page="Billing" onclick="show('Billing')">💳 Subscription &amp; Payments</button>
-      </div>
-      <div class="nav">
-        <a class="nav-link" href="owner.html">🛡️ Developer Admin ↗</a>
-      </div>
-
-      <div class="sectiontag">Administration</div>
-      <div class="nav">
-        <button data-page="Fees" onclick="show('Fees')">💰 Fees</button>
-        <button data-page="ParentPortalPublishing" onclick="show('ParentPortalPublishing')">📢 Parent Portal Publishing</button>
-        <button data-page="Timetable" onclick="show('Timetable')">📅 Timetables</button>
+      </div></details>
+      <details class="jdu-nav-group"><summary>Learning &amp; Assessment<span>⌄</span></summary><div class="nav">
+        <button data-page="Marks" onclick="show('Marks')">✏️ Marks</button><button data-page="Exams" onclick="show('Exams')">📝 Exams</button>
+        <button data-page="QuestionPapers" onclick="show('QuestionPapers')">🤖 AI Question Papers</button><button data-page="Rankings" onclick="show('Rankings')">🏆 Rankings</button>
+        <button data-page="AssessmentAnalysis" onclick="show('AssessmentAnalysis')">📈 KJSEA • KPSEA • KCSE Analysis</button><button data-page="Reports" onclick="show('Reports')">📄 Reports</button>
+        <button data-page="Performance" onclick="show('Performance')">📊 Performance</button><button data-page="TeacherPerformance" onclick="show('TeacherPerformance')">📘 Teacher Performance &amp; Curriculum Coverage</button>
+        <button data-page="Attendance" onclick="show('Attendance')">📋 Learner Attendance</button><button data-page="Subjects" onclick="show('Subjects')">📚 Subjects</button>
+      </div></details>
+      <details class="jdu-nav-group"><summary>Timetable &amp; Duties<span>⌄</span></summary><div class="nav">
+        <button data-page="Timetable" onclick="show('Timetable')">📅 Timetables &amp; Preps</button><button data-page="DutyRoster" onclick="show('DutyRoster')">🔄 Duty Roster</button>
         <button data-page="EventsCalendar" onclick="show('EventsCalendar')">🗓️ School Events Calendar</button>
-        <button data-page="Opportunities" onclick="show('Opportunities')">💼 Opportunities &amp; Vacancies</button>
-        <button data-page="Sponsors" onclick="show('Sponsors')">🤝 Sponsors &amp; Supporters</button>
+      </div></details>
+      <details class="jdu-nav-group"><summary>Finance &amp; Subscription<span>⌄</span></summary><div class="nav">
+        <button data-page="Fees" onclick="show('Fees')">💰 Fees &amp; Statements</button><button data-page="Billing" onclick="show('Billing')">💳 Subscription &amp; Payments</button>
+      </div></details>
+      <details class="jdu-nav-group"><summary>Parents &amp; Communication<span>⌄</span></summary><div class="nav">
+        <button data-page="ParentPortalPublishing" onclick="show('ParentPortalPublishing')">📢 Parent Portal Publishing</button><button data-page="ParentContacts" onclick="show('ParentContacts')">👪 Parent Contacts</button>
+        <button data-page="BulkMessaging" onclick="show('BulkMessaging')">💬 Bulk Messaging</button><button data-page="TransportManagement" onclick="show('TransportManagement')">🚌 Transport &amp; Trips</button>
+      </div></details>
+      <details class="jdu-nav-group"><summary>Resources &amp; Activities<span>⌄</span></summary><div class="nav">
+        <button data-page="LibraryInventory" onclick="show('LibraryInventory')">📚 Library &amp; Inventory</button><button data-page="SportsGames" onclick="show('SportsGames')">🏅 Sports &amp; Games</button>
+        <button data-page="Sponsors" onclick="show('Sponsors')">🤝 Sponsors &amp; Supporters</button><button data-page="Opportunities" onclick="show('Opportunities')">💼 Opportunities &amp; Vacancies</button>
+        <a class="nav-link" href="./jengaedu-lesson-ai-video/" target="_blank" rel="noopener noreferrer">🎬 AI Lesson Video Generator ↗</a><a class="nav-link" href="./Tpad/" target="_blank" rel="noopener noreferrer">🧑‍🏫 TPAD Assistant ↗</a>
         <a class="nav-link" href="./community/" target="_blank" rel="noopener noreferrer">🌍 Teachers Community ↗</a>
-        <button data-page="Subjects" onclick="show('Subjects')">📚 Subjects</button>
-        <button data-page="Settings" onclick="show('Settings')">⚙️ Settings</button>
-        <button data-page="SchoolControls" onclick="show('SchoolControls')">🛠️ School Controls</button>
-        <button data-page="SchoolOperations" onclick="show('SchoolOperations')">🌈 School Operations</button>
-        <button data-page="ParentContacts" onclick="show('ParentContacts')">👪 Parent Contacts</button>
-        <button data-page="BulkMessaging" onclick="show('BulkMessaging')">💬 Bulk Messaging</button>
-      </div>
-
-      <div class="sectiontag">System</div>
-      <div class="nav">
-        <button onclick="backup()">💾 Backup</button>
-        <button onclick="logout()">🚪 Logout</button>
-      </div>
+      </div></details>
+      <details class="jdu-nav-group"><summary>Administration &amp; Settings<span>⌄</span></summary><div class="nav">
+        <button data-page="Settings" onclick="show('Settings')">⚙️ Settings</button><button data-page="SchoolControls" onclick="show('SchoolControls')">🛠️ School Controls</button>
+        <button data-page="SchoolOperations" onclick="show('SchoolOperations')">🌈 School Operations</button><button type="button" onclick="backup()">💾 Backup</button>
+        <a class="nav-link" href="owner.html">🛡️ Developer Admin ↗</a>
+      </div></details>
+      <details class="jdu-nav-group"><summary>Account<span>⌄</span></summary><div class="nav"><button type="button" onclick="logout()">🚪 Logout</button></div></details>
     </aside>
 
     <main class="main">
@@ -269,7 +249,8 @@
   <div id="toast" class="toast"></div>
 
   <script src="tenant-config.js?v=20261229-tenant"></script>
-  <script src="app.js?v=20261230-v13"></script>
+  <script src="app.js?v=20261230-v13-2"></script>
+  <script src="jengaedu-operations-upgrade.js?v=20261230-v13-2"></script>
   <script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Offline cache unavailable",e)));}</script>
   <script>
     function jengaMobileNavigate(page, button) {

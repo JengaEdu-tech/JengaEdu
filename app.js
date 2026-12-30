@@ -226,7 +226,7 @@ function mergeSharedData(server,local,base){
   if(!server)return cloneDb(local);
   if(!base)return cloneDb(local);
   const result=cloneDb(server);
-  const arrayKeys=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates","teachingSchemes","teachingPlanDocs","recordsOfWork","teachingEvidence","teachingObservations","learnerUnderstanding","teacherSupportPlans"];
+  const arrayKeys=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates","teachingSchemes","teachingPlanDocs","recordsOfWork","teachingEvidence","teachingObservations","learnerUnderstanding","teacherSupportPlans","dutyRosters"];
   for(const key of arrayKeys){
     const l=Array.isArray(local?.[key])?local[key]:[], b=Array.isArray(base?.[key])?base[key]:[], remoteRows=Array.isArray(server?.[key])?server[key]:[];
     const sm=new Map(remoteRows.filter(x=>x&&x.id!=null).map(x=>[String(x.id),x]));
@@ -252,7 +252,7 @@ function mergeSharedData(server,local,base){
     for(const [id,baseItem] of bm){if(!lm.has(id)&&sm.has(id)&&sameJson(sm.get(id),baseItem))sm.delete(id)}
     result[key]=order.filter(id=>sm.has(id)).map(id=>sm.get(id));
   }
-  const objectKeys=["settings","fees","subjectConfigs","timetableMeta"];
+  const objectKeys=["settings","fees","subjectConfigs","timetableMeta","dutyEligibility","dutySettings"];
   for(const key of objectKeys){
     const l=local?.[key],b=base?.[key],remoteValue=server?.[key];if(sameJson(l,b))continue;
     if(l&&b&&typeof l==="object"&&typeof b==="object"&&!Array.isArray(l)&&!Array.isArray(b)){
@@ -267,12 +267,12 @@ function mergeSharedData(server,local,base){
 
 function createFreshSchoolWorkspace(schoolName){
  const fresh=cloneDb(db)||{};
- const collections=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates","teachingSchemes","teachingPlanDocs","recordsOfWork","teachingEvidence","teachingObservations","learnerUnderstanding","teacherSupportPlans"];
+ const collections=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates","teachingSchemes","teachingPlanDocs","recordsOfWork","teachingEvidence","teachingObservations","learnerUnderstanding","teacherSupportPlans","dutyRosters"];
  collections.forEach(key=>fresh[key]=[]);
  fresh.settings={school:schoolName||"New School",motto:"",term:"Term 1",year:String(new Date().getFullYear()),phone:"",email:"",schoolType:"Not configured",sectionStructure:{version:1,onboardingComplete:false,enabled:{"ECDE":false,"Primary":false,"Junior":false,"Senior Secondary":false},classes:{"ECDE":["PP1","PP2"],"Primary":["Grade 1","Grade 2","Grade 3","Grade 4","Grade 5","Grade 6"],"Junior":["Grade 7","Grade 8","Grade 9"],"Senior Secondary":["Grade 10","Grade 11","Grade 12"]},teacherAccess:{},parentVisibility:{"ECDE":true,"Primary":true,"Junior":true,"Senior Secondary":true},separateFinance:{},sectionNames:{}},signatures:{}};
  fresh.subjectConfigs={};fresh.subjects=JSON.parse(JSON.stringify(defaultSubjects));
  fresh.fees={byPeriod:{},legacy:{ECDE:{PP1:0,PP2:0},Primary:{},Junior:{}, "Senior Secondary":{}}};
- fresh.timetableMeta={version:3};fresh.schoolControls={grading:{},timetable:{}};
+ fresh.timetableMeta={version:3};fresh.schoolControls={grading:{},timetable:{}};fresh.dutyRosters=[];fresh.dutyEligibility={};fresh.dutySettings={};
  fresh.schoolCalendar={terms:{},holidays:[],saturdayLearners:false,saturdayTeachers:false};
  fresh.mealProgram={learners:0,maizePerDay:0,beansPerDay:0,oilLitres:0,oilPerDay:0,teacherBudget:0,teacherDailyCost:0,items:[]};
  return fresh;
@@ -295,6 +295,9 @@ if(!Array.isArray(db.learnerAssessmentSnapshots)) db.learnerAssessmentSnapshots=
     if(!Array.isArray(db.marks)) db.marks=[];
     if(!Array.isArray(db.attendance)) db.attendance=[];
     if(!Array.isArray(db.timetable)) db.timetable=[];
+  if(!Array.isArray(db.dutyRosters)) db.dutyRosters=[];
+  if(!db.dutyEligibility||typeof db.dutyEligibility!=="object") db.dutyEligibility={};
+  if(!db.dutySettings||typeof db.dutySettings!=="object") db.dutySettings={};
 if(!Array.isArray(db.mealRecords)) db.mealRecords=[];
 if(!db.schoolCalendar) db.schoolCalendar={terms:{},holidays:[],saturdayLearners:false,saturdayTeachers:false};
 if(!db.mealProgram) db.mealProgram={learners:0,maizePerDay:0,beansPerDay:0,oilLitres:0,oilPerDay:0,teacherBudget:0,teacherDailyCost:0,items:[]};
@@ -348,7 +351,7 @@ function normalizeDbShape(){
   if(!db || typeof db!=="object") db={};
   db.settings={school:"Your School Name",motto:"Building Better Schools, Together.",term:"Term 3",year:"2026",phone:"",email:"",...(db.settings||{})};
   if(!db.settings.signatures||typeof db.settings.signatures!=="object")db.settings.signatures={};
-  const arrays=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates","teachingSchemes","teachingPlanDocs","recordsOfWork","teachingEvidence","teachingObservations","learnerUnderstanding","teacherSupportPlans"];
+  const arrays=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates","teachingSchemes","teachingPlanDocs","recordsOfWork","teachingEvidence","teachingObservations","learnerUnderstanding","teacherSupportPlans","dutyRosters"];
   for(const k of arrays) if(!Array.isArray(db[k])) db[k]=[];
   if(!Array.isArray(db.capitationTransactions)) db.capitationTransactions=[];
   if(!Array.isArray(db.bomBudgets)) db.bomBudgets=[];
@@ -380,8 +383,8 @@ function normalizeDbShape(){
   return db;
 }
 
-const CLOUD_PATCH_ARRAY_KEYS=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates","teachingSchemes","teachingPlanDocs","recordsOfWork","teachingEvidence","teachingObservations","learnerUnderstanding","teacherSupportPlans"];
-const CLOUD_PATCH_OBJECT_KEYS=["settings","fees","subjectConfigs","timetableMeta"];
+const CLOUD_PATCH_ARRAY_KEYS=["learners","learnerPromotions","learnerAssessmentSnapshots","teachers","teacherLoads","payments","marks","attendance","timetable","exams","audit","academicPeriods","questionPapers","questionBank","capitationTransactions","bomBudgets","mealRecords","alumni","certificates","notificationLog","bookCategories","bookCatalogue","bookPurchases","classBookInventory","bookIssues","inventoryTransactions","stationeryCategories","stationeryItems","stationeryPurchases","stationeryIssuance","suppliers","stockAdjustments","reorderLevels","schoolWorkers","schoolExpenses","sponsorRecords","sportsEvents","sportsEntries","sportsBudgets","sportsCertificates","teachingSchemes","teachingPlanDocs","recordsOfWork","teachingEvidence","teachingObservations","learnerUnderstanding","teacherSupportPlans","dutyRosters"];
+const CLOUD_PATCH_OBJECT_KEYS=["settings","fees","subjectConfigs","timetableMeta","dutyEligibility","dutySettings"];
 
 function buildCloudPatch(local,base){
   const upserts={},deletes={},expected={};
@@ -740,6 +743,9 @@ if(!Array.isArray(db.payments)) db.payments=[];
 if(!Array.isArray(db.marks)) db.marks=[];
 if(!Array.isArray(db.attendance)) db.attendance=[];
 if(!Array.isArray(db.timetable)) db.timetable=[];
+  if(!Array.isArray(db.dutyRosters)) db.dutyRosters=[];
+  if(!db.dutyEligibility||typeof db.dutyEligibility!=="object") db.dutyEligibility={};
+  if(!db.dutySettings||typeof db.dutySettings!=="object") db.dutySettings={};
 if(!Array.isArray(db.mealRecords)) db.mealRecords=[];
 if(!db.schoolCalendar) db.schoolCalendar={terms:{},holidays:[],saturdayLearners:false,saturdayTeachers:false};
 if(!db.mealProgram) db.mealProgram={learners:0,maizePerDay:0,beansPerDay:0,oilLitres:0,oilPerDay:0,teacherBudget:0,teacherDailyCost:0,items:[]};
@@ -3779,7 +3785,8 @@ function buildConstraintSolverPayload(targetClasses){
   const allCfg=targets.map(c=>timetableConfig(c));
   if(allCfg.some(x=>JSON.stringify(x.slots)!==JSON.stringify(cfg.slots)))throw new Error("Selected classes use different period slots. Generate one section at a time or standardize its timetable slots.");
   const fixed=(db.timetable||[]).filter(x=>periodMatchV3(x)&&((!targets.includes(x.class)&&cfg.slots.includes(x.time))||(targets.includes(x.class)&&ttmIsLocked(x)))).map(x=>({id:String(x.id),class:String(x.class||""),groupId:String(x.groupId||""),subject:String(x.subject||""),day:String(x.day||""),time:String(x.time||""),teacherId:String(x.teacherId||""),room:String(x.room||""),learnerIds:ttmLearnersForEntry(x)}));
-  const incompatibleFixed=fixed.find(x=>!cfg.slots.includes(x.time)||!days.includes(x.day));
+  const activeDays=Array.isArray(cfg.operatingDays)&&cfg.operatingDays.length?cfg.operatingDays:days;
+  const incompatibleFixed=fixed.find(x=>!cfg.slots.includes(x.time)||!activeDays.includes(x.day));
   if(incompatibleFixed)throw new Error(`Existing fixed lesson ${incompatibleFixed.class} · ${incompatibleFixed.subject} uses a period/day outside the selected timetable grid. Standardize the school's period settings before optimization.`);
   const lessons=[],loads=getTeachingLoads().filter(x=>targets.includes(String(x.class))&&x.teacherId&&teacherById(x.teacherId));
   if(!loads.length)throw new Error("No active Teaching Assignments found for this section. Add teachers, classes/streams and subjects under Teachers → Teaching Assignments first.");
@@ -3802,7 +3809,7 @@ function buildConstraintSolverPayload(targetClasses){
     if(count>0&&!(group.learnerIds||[]).length)throw new Error(`Teaching group ${group.name||group.id} has no learner members. Add its learners before scheduling.`);
     for(let i=0;i<count;i++)lessons.push({id:`group:${group.id}:${i+1}`,class:String(group.class),groupId:String(group.id),subject:String(group.subject||group.name),teacherIds:group.teacherId?[String(group.teacherId)]:availableTeachers(group.class,group.subject||group.name).map(String),duration:Number(group.durationPeriods||1),weekly_lessons:1,class_size:(group.learnerIds||[]).length,learnerIds:(group.learnerIds||[]).map(String),room_required:!!group.requiresRoom,preferred_room:group.room||""});
   }
-  return {school_id:activeSchool?.id,year:String(db.settings.year),term:String(db.settings.term),days:days.slice(),slots:cfg.slots.slice(),lessons,fixed,teacher_availability:db.timetableMeta?.teacherAvailability||{},rooms:db.timetableMeta?.rooms||[],options:{time_limit_seconds:20,spread_subjects:true,teacher_limits:db.timetableMeta?.teacherLimits||{}}};
+  return {school_id:activeSchool?.id,year:String(db.settings.year),term:String(db.settings.term),days:activeDays.slice(),slots:cfg.slots.slice(),lessons,fixed,teacher_availability:db.timetableMeta?.teacherAvailability||{},rooms:db.timetableMeta?.rooms||[],options:{time_limit_seconds:20,spread_subjects:true,teacher_limits:db.timetableMeta?.teacherLimits||{}}};
 }
 function buildTimetableRequirements(targetClasses=classes){
   const out=[];
@@ -4129,20 +4136,26 @@ function timetableGrid(c){
       <b>${emoji} ${esc(timetableSubjectLabel(x))}</b><span>${esc(x.subject)}</span>
     </div>`;
   };
-  const rows=[`<tr><th class="timecol">TIME</th>${days.map(d=>`<th>${d.toUpperCase()}</th>`).join("")}</tr>`];
-  const special=(label,cls)=>`<tr class="ttspecial ${cls||""}"><td colspan="6">${label}</td></tr>`;
+  const activeDays=Array.isArray(cfg.operatingDays)&&cfg.operatingDays.length?cfg.operatingDays:days;
+  const rows=[`<tr><th class="timecol">TIME</th>${activeDays.map(d=>`<th>${d.toUpperCase()}</th>`).join("")}</tr>`];
+  const special=(label,cls)=>`<tr class="ttspecial ${cls||""}"><td colspan="${activeDays.length+1}">${label}</td></tr>`;
 
   const mins=t=>{const m=String(t||"").match(/^(\d{1,2}):(\d{2})$/);return m?Number(m[1])*60+Number(m[2]):NaN};
   const fmt=n=>`${String(Math.floor(n/60)%24).padStart(2,"0")}:${String(n%60).padStart(2,"0")}`;
-  const ranges=(cfg.breaks||[]).filter(r=>r&&r.length===2).map((r,i)=>({range:r,cls:"break",label:`${i===0?"FIRST BREAK":"BREAK"} • ${r[0]}–${r[1]}`}));
+  const breakRanges=Array.isArray(cfg.breakPeriods)?cfg.breakPeriods:(cfg.breaks||[]);
+  const ranges=breakRanges.filter(r=>r&&r.length===2).map((r,i)=>({range:r,cls:"break",label:`${i===0?"FIRST BREAK":`BREAK ${i+1}`} • ${r[0]}–${r[1]}`}));
+  (cfg.prepPeriods||[]).filter(r=>r&&r.length===2).forEach((r,i)=>ranges.push({range:r,cls:"prep",label:`PREP / SUPERVISED STUDY ${i+1} • ${r[0]}–${r[1]}`}));
+  (cfg.activityPeriods||[]).filter(r=>r&&r.length===2).forEach((r,i)=>ranges.push({range:r,cls:"activity",label:`SCHOOL ACTIVITY ${i+1} • ${r[0]}–${r[1]}`}));
   if(cfg.lunch&&cfg.lunch.length===2)ranges.push({range:cfg.lunch,cls:"lunch",label:`LUNCH • ${cfg.lunch[0]}–${cfg.lunch[1]}`});
   if(cfg.prep&&cfg.prep.length===2)ranges.push({range:cfg.prep,cls:"prep",label:`PERSONAL STUDIES / PREP • ${cfg.prep[0]}–${cfg.prep[1]}`});
   cfg.slots.forEach((time,index)=>{
-    rows.push(`<tr><th class="timecol">${time}</th>${days.map(d=>`<td>${cell(d,time)}</td>`).join("")}</tr>`);
+    rows.push(`<tr><th class="timecol">${time}</th>${activeDays.map(d=>`<td>${cell(d,time)}</td>`).join("")}</tr>`);
     const parts=String(time).split(/[–-]/).map(x=>x.trim()),slotEnd=mins(parts[1]),next=String(cfg.slots[index+1]||"").split(/[–-]/).map(x=>x.trim()),nextStart=mins(next[0]);
     ranges.filter(r=>{const a=mins(r.range[0]),b=mins(r.range[1]);return Number.isFinite(slotEnd)&&Number.isFinite(a)&&Number.isFinite(b)&&slotEnd<=a&&(!Number.isFinite(nextStart)||nextStart>=b)}).forEach(r=>rows.push(special(r.label,r.cls)));
   });
   if(cfg.activity)rows.push(special(`🌈 GAMES / AFTERNOON ACTIVITIES • ${cfg.activity}`,"activity"));
+  // Also print prep/activity periods outside the normal lesson window (e.g. evening preps).
+  ranges.filter(r=>!rows.some(row=>row.includes(r.label))).forEach(r=>rows.push(special(r.label,r.cls)));
 
   return `<div class="ttprint">
     <div class="tthead">
