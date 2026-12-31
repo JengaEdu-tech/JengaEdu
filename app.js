@@ -3273,71 +3273,91 @@ function feePeriodRank(year,term){
  return (Number(year)||0)*3+n;
 }
 function feeClassForPeriod(learner,year,term){
- // Resolve the learner's class from the promotion timeline, not their present class.
- // Promotions are effective from the target academic year (all terms in that year).
- const moves=(db.learnerPromotions||[])
-  .filter(x=>String(x.learnerId)===String(learner?.id)&&x.fromClass&&x.toClass)
-  .slice().sort((a,b)=>Number(a.toYear||0)-Number(b.toYear||0)||String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
- if(!moves.length)return String(learner?.class||"");
- let cls=String(moves[0].fromClass||learner?.class||"");
- const targetYear=Number(year||db.settings.year||0);
- for(const move of moves){
-  if(Number(move.toYear||0)<=targetYear)cls=String(move.toClass||cls);
-  else break;
- }
- return cls||String(learner?.class||"");
+  // Prefer an immutable assessment. For legacy records without one, use the
+  // promotion history to reconstruct the class applicable to that period.
+  const key=periodKey(year,term);
+  const saved=(db.feeAssessments||[]).find(x=>String(x.learnerId)===String(learner?.id)&&String(x.periodKey)===key);
+  if(saved?.className)return String(saved.className);
+  let cls=String(learner?.class||"");
+  const moves=(db.learnerPromotions||[]).filter(x=>String(x.learnerId)===String(learner?.id))
+   .sort((a,b)=>Number(b.toYear||0)-Number(a.toYear||0)||String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+  for(const move of moves){
+    if(Number(move.toYear||0)>Number(year||0)&&move.fromClass)cls=String(move.fromClass);
+    else if(Number(move.toYear||0)===Number(year||0)&&move.toClass)cls=String(move.toClass);
+  }
+  return cls;
 }
 function ensureFeeAssessment(learner,year=db.settings.year,term=db.settings.term){
- if(!learner)return null;
- db.feeAssessments=db.feeAssessments||[];
- const key=periodKey(year,term);
- if(!db.fees.periodIds||typeof db.fees.periodIds!=="object")db.fees.periodIds={};
- if(!db.fees.periodIds[key])db.fees.periodIds[key]=uid("FST");
- let row=db.feeAssessments.find(x=>String(x.learnerId)===String(learner.id)&&String(x.periodKey)===key);
- if(row)return row;
- const configured=!!db.fees?.configuredPeriods?.[key]||Object.values(db.fees?.byPeriod?.[key]||{}).some(v=>Number(v)>0);
- if(!configured)return null;
- const className=feeClassForPeriod(learner,year,term);
- const assessedFee=Number(db.fees?.byPeriod?.[key]?.[className]||0);
- row={id:uid("FAS"),learnerId:String(learner.id),periodKey:key,year:String(year),term:String(term),className,assessedClass:className,assessedFee,feeStructureId:db.fees?.periodIds?.[key]||null,createdAt:new Date().toISOString(),source:"period_fee_structure",locked:true};
- db.feeAssessments.push(row);
- db._feeAssessmentsNeedSave=true;
- return row;
+  if(!learner)return null;
+  db.feeAssessments=db.feeAssessments||[];
+  const key=periodKey(year,term);
+  if(!db.fees.periodIds||typeof db.fees.periodIds!=="object")db.fees.periodIds={};
+  if(!db.fees.periodIds[key])db.fees.periodIds[key]=uid("FST");
+  let row=db.feeAssessments.find(x=>String(x.learnerId)===String(learner.id)&&String(x.periodKey)===key);
+  // Assessments are immutable once created. A later fee-structure edit must
+  // never silently rewrite what this learner was originally assessed.
+  if(row)return row;
+  const configured=!!db.fees?.configuredPeriods?.[key]||Object.values(db.fees?.byPeriod?.[key]||{}).some(v=>Number(v)>0);
+  if(!configured)return null;
+  const className=feeClassForPeriod(learner,year,term);
+  const assessedFee=Number(db.fees?.byPeriod?.[key]?.[className]||0);
+  const structureId=db.fees?.periodIds?.[key]||null;
+  row={id:uid("FAS"),learnerId:String(learner.id),periodKey:key,year:String(year),term:String(term),className,assessedFee,feeStructureId:structureId,createdAt:new Date().toISOString(),source:"period_fee_structure",immutable:true};
+  db.feeAssessments.push(row);
+  db._feeAssessmentsNeedSave=true;
+  return row;
 }
 function persistFeeAssessmentsIfNeeded(){
- if(db._feeAssessmentsNeedSave){delete db._feeAssessmentsNeedSave;void save();}
+  if(db._feeAssessmentsNeedSave){delete db._feeAssessmentsNeedSave;void save();}
+}
+function feePeriodKeysThrough(year=db.settings.year,term=db.settings.term){
+  const cutoff=feePeriodRank(year,term),keys=new Set([
+    ...Object.keys(db.fees?.byPeriod||{}),
+    ...(db.feeAssessments||[]).map(x=>String(x.periodKey||"")),
+    ...(db.payments||[]).filter(p=>p.year!=null&&p.term).map(p=>periodKey(p.year,p.term))
+  ]);
+  keys.add(periodKey(year,term));
+  return [...keys].filter(k=>k.includes("|")).sort((a,b)=>{
+    const [ay,at]=a.split("|"),[by,bt]=b.split("|");
+    return feePeriodRank(ay,at)-feePeriodRank(by,bt);
+  }).filter(k=>{const [y,t]=k.split("|");return feePeriodRank(y,t)<=cutoff;});
 }
 function feePeriodLedgerForLearner(learner,year=db.settings.year,term=db.settings.term){
- const currentKey=periodKey(year,term),currentRank=feePeriodRank(year,term);
- const keys=new Set(Object.keys(db.fees?.byPeriod||{}));
- for(const p of (db.payments||[]))if(p.year!=null&&p.term)keys.add(periodKey(p.year,p.term));
- keys.add(currentKey);
- let opening=0;
- for(const key of keys){
-  const [py,pt]=key.split("|");
-  if(feePeriodRank(py,pt)>=currentRank)continue;
-  const assessment=ensureFeeAssessment(learner,py,pt);
-  const due=Number(assessment?.assessedFee??db.fees?.byPeriod?.[key]?.[feeClassForPeriod(learner,py,pt)]??0);
-  const paid=feePeriodPaymentsForLearner(learner.id,py,pt).reduce((n,p)=>n+Number(p.amount||0),0);
-  opening+=due-paid;
- }
- const current=ensureFeeAssessment(learner,year,term);
- const due=Number(current?.assessedFee??db.fees?.byPeriod?.[currentKey]?.[feeClassForPeriod(learner,year,term)]??feeFor(feeClassForPeriod(learner,year,term),year,term));
- const payments=feePeriodPaymentsForLearner(learner.id,year,term);
- const paid=payments.reduce((n,p)=>n+Number(p.amount||0),0);
- const net=opening+due-paid;
- // A prior credit offsets this period's charge before any new balance is shown.
- const totalDue=Math.max(0,opening+due);
- return {opening,due,paid,totalDue,balance:Math.max(0,net),credit:Math.max(0,-net),net,payments,assessment:current,periodKey:currentKey};
+  const currentKey=periodKey(year,term),keys=feePeriodKeysThrough(year,term);
+  let opening=0,cumulativeDue=0,cumulativePaid=0,currentDue=0,currentPaid=0;
+  const periodRows=[];
+  for(const key of keys){
+    const [py,pt]=key.split("|");
+    const assessment=ensureFeeAssessment(learner,py,pt);
+    const hasConfigured=!!db.fees?.configuredPeriods?.[key]||Object.values(db.fees?.byPeriod?.[key]||{}).some(v=>Number(v)>0);
+    const assessed=assessment?Number(assessment.assessedFee||0):(hasConfigured?Number(db.fees?.byPeriod?.[key]?.[feeClassForPeriod(learner,py,pt)]||0):0);
+    const payments=feePeriodPaymentsForLearner(learner.id,py,pt);
+    const paid=payments.reduce((n,p)=>n+Number(p.amount||0),0);
+    cumulativeDue+=assessed;cumulativePaid+=paid;
+    if(key===currentKey){currentDue=assessed;currentPaid=paid;}
+    else if(feePeriodRank(py,pt)<feePeriodRank(year,term))opening+=assessed-paid;
+    periodRows.push({periodKey:key,assessedFee:assessed,paid,assessment,payments});
+  }
+  const net=opening+currentDue-currentPaid;
+  const payments=feePeriodPaymentsForLearner(learner.id,year,term);
+  return {
+    opening,due:currentDue,paid:cumulativePaid,currentPaid,totalDue:cumulativeDue,
+    balance:Math.max(0,net),credit:Math.max(0,-net),net,payments,
+    cumulativeDue,cumulativePaid,cumulativeBalance:Math.max(0,cumulativeDue-cumulativePaid),
+    assessment:periodRows.find(x=>x.periodKey===currentKey)?.assessment||null,
+    periodRows
+  };
 }
 function feeSummaryForLearners(ls){
- const summary=ls.reduce((a,l)=>{
-  const x=feePeriodLedgerForLearner(l);
-  a.due+=x.totalDue;a.paid+=x.paid;a.balance+=x.balance;a.credit+=x.credit;
-  return a;
- },{due:0,paid:0,balance:0,credit:0});
- persistFeeAssessmentsIfNeeded();
- return summary;
+  const summary=ls.reduce((a,l)=>{
+    const x=feePeriodLedgerForLearner(l);
+    a.opening+=x.opening;a.currentDue+=x.due;a.currentPaid+=x.currentPaid;
+    a.due+=x.cumulativeDue;a.paid+=x.cumulativePaid;
+    a.balance+=x.balance;a.credit+=x.credit;
+    return a;
+  },{opening:0,currentDue:0,currentPaid:0,due:0,paid:0,balance:0,credit:0});
+  persistFeeAssessmentsIfNeeded();
+  return summary;
 }
 function feeStatus(due,paid){if(paid<=0)return "Not Paid";if(paid<due)return "Partly Paid";if(paid===due)return "Paid";return "Overpaid";}
 function sectionTotalsCard(sec){
@@ -3395,14 +3415,14 @@ function feeOpeningBalanceForLearner(learner){
 }
 function feeStatementHTML(id){
  let l=db.learners.find(x=>String(x.id)===String(id));if(!l)return "";
- const ledger=feePeriodLedgerForLearner(l),due=ledger.due,opening=ledger.opening,ps=ledger.payments,paid=ledger.paid,totalDue=ledger.totalDue,availableCredit=Math.max(0,-opening),net=ledger.net,bal=ledger.balance,credit=ledger.credit;persistFeeAssessmentsIfNeeded();
+ const ledger=feePeriodLedgerForLearner(l),due=ledger.due,opening=ledger.opening,ps=ledger.payments,paid=ledger.currentPaid,totalDue=ledger.totalDue,availableCredit=Math.max(0,-opening),net=ledger.net,bal=ledger.balance,credit=ledger.credit;persistFeeAssessmentsIfNeeded();
  const fmtDate=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?esc(value||"—"):d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})};
  let rows=ps.map((p,i)=>`<tr><td>${i+1}</td><td>${fmtDate(p.date)}</td><td>${esc(p.receipt||"—")}</td><td>${esc(p.method||"—")}</td><td>KSh ${Number(p.amount||0).toLocaleString()}</td></tr>`).join("");
  return `<article class="a4-document tinet-invoice jenga-official-fee-document">
  <header class="invoice-head jenga-fee-letterhead"><div class="jenga-fee-identity">${schoolIdentityImage("fee-doc-crest")}<div class="invoice-brand"><div class="jenga-fee-country">REPUBLIC OF KENYA</div><h1>${esc(db.settings.school||activeSchool?.name||"SCHOOL")}</h1><p>${[db.settings.address,db.settings.phone,db.settings.email].filter(Boolean).map(x=>esc(x)).join(" · ")}</p>${db.settings.motto?`<p class="jenga-fee-motto">${esc(db.settings.motto)}</p>`:""}</div></div><div class="invoice-title">OFFICIAL FEE STATEMENT</div></header>
  <div class="invoice-meta"><span><b>Invoice No:</b> INV-${esc(db.settings.year)}-${esc(l.adm||l.id)}</span><span><b>Date:</b> ${fmtDate(new Date())}</span><span><b>Term:</b> ${esc(db.settings.term)} ${esc(String(db.settings.year))}</span></div>
- <div class="invoice-learner">${l.photoData?`<span class="invoice-learner-photo-wrap"><img class="invoice-learner-photo" src="${esc(l.photoData)}" alt="Learner photograph"></span>`:""}<span><b>Name:</b> ${esc(l.name)}</span><span><b>Current Class:</b> ${esc(l.class)}</span><span><b>Assessed Class:</b> ${esc(ledger.assessment?.className||feeClassForPeriod(l,db.settings.year,db.settings.term))}</span><span><b>Adm No:</b> ${esc(l.adm)}</span><span><b>Assessment No:</b> ${esc(l.assessmentNo||"—")}</span></div>
- <h3 class="invoice-section-title">SCHOOL FEES</h3><table class="invoice-fees-table"><colgroup><col style="width:12%"><col style="width:58%"><col style="width:30%"></colgroup><thead><tr><th>No.</th><th>Description</th><th>Amount</th></tr></thead><tbody><tr><td>1</td><td>Opening balance / credit from previous academic periods</td><td>${opening<0?`(KSh ${Math.abs(opening).toLocaleString()})`:`KSh ${opening.toLocaleString()}`}</td></tr><tr><td>2</td><td>${esc(db.settings.term)} ${esc(String(db.settings.year))} School Fees</td><td>KSh ${due.toLocaleString()}</td></tr><tr><td colspan="2"><b>Fees after opening balance / credit</b></td><td><b>KSh ${totalDue.toLocaleString()}</b></td></tr></tbody></table>
+ <div class="invoice-learner">${l.photoData?`<span class="invoice-learner-photo-wrap"><img class="invoice-learner-photo" src="${esc(l.photoData)}" alt="Learner photograph"></span>`:""}<span><b>Name:</b> ${esc(l.name)}</span><span><b>Current Class:</b> ${esc(l.class)}</span><span><b>Assessed Class:</b> ${esc(ledger.assessment?.className||l.class)}</span><span><b>Adm No:</b> ${esc(l.adm)}</span><span><b>Assessment No:</b> ${esc(l.assessmentNo||"—")}</span></div>
+ <h3 class="invoice-section-title">SCHOOL FEES</h3><table class="invoice-fees-table"><colgroup><col style="width:12%"><col style="width:58%"><col style="width:30%"></colgroup><thead><tr><th>No.</th><th>Description</th><th>Amount</th></tr></thead><tbody><tr><td>1</td><td>Opening balance / credit from previous academic periods</td><td>${opening<0?`(KSh ${Math.abs(opening).toLocaleString()})`:`KSh ${opening.toLocaleString()}`}</td></tr><tr><td>2</td><td>${esc(db.settings.term)} ${esc(String(db.settings.year))} School Fees</td><td>KSh ${due.toLocaleString()}</td></tr><tr><td colspan="2"><b>Total current period fees</b></td><td><b>KSh ${due.toLocaleString()}</b></td></tr></tbody></table>
  <h3 class="invoice-section-title">PAYMENT HISTORY</h3><table class="invoice-history-table"><colgroup><col style="width:7%"><col style="width:23%"><col style="width:22%"><col style="width:23%"><col style="width:25%"></colgroup><thead><tr><th>No.</th><th>Date</th><th>Receipt</th><th>Method</th><th>Amount</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No payments recorded</td></tr>'}</tbody></table>
  <div class="invoice-totals"><p>Opening Balance / Credit: <b>${opening<0?`(KSh ${Math.abs(opening).toLocaleString()})`:`KSh ${opening.toLocaleString()}`}</b></p><p>Current Period Fees: <b>KSh ${due.toLocaleString()}</b></p><p>Total Paid This Period: <b>KSh ${paid.toLocaleString()}</b></p><h2>${credit>0?`Credit Balance: KSh ${credit.toLocaleString()}`:`Balance Outstanding: KSh ${bal.toLocaleString()}`}</h2></div>
  <div class="invoice-signatures"><span>Prepared by: ____________________</span><span>${staffSignatureHTML("bursar")}<b>Bursar</b><br>Signature: ____________________</span></div><footer class="invoice-school-motto">${esc(db.settings.motto||"")}</footer></article>`;
@@ -3764,15 +3784,15 @@ function openPrintableWindow(html,title,orientation="portrait"){
 }
 
 function paymentForm(id){let l=db.learners.find(x=>x.id===id),ledger=feePeriodLedgerForLearner(l);persistFeeAssessmentsIfNeeded();openModal(`<h2>Record Fee Payment</h2><p><b>${esc(l.name)}</b> — ${esc(l.class)}</p><p>Period: <b>${esc(db.settings.term)}, ${esc(db.settings.year)}</b> • Current fee: <b>KSh ${ledger.due.toLocaleString()}</b> • Previous balance: <b>KSh ${ledger.opening.toLocaleString()}</b> • Total outstanding: <b>KSh ${ledger.balance.toLocaleString()}</b></p><div class="formgrid">${field("Amount","amount","","number")}${field("Method","method","M-Pesa","select",["M-Pesa","Cash","Bank","Other"])}${field("Receipt Number","receipt",uid("R").toUpperCase())}</div><div class="toolbar"><button onclick="savePayment('${id}')">Save & Receipt</button><button class="secondary" onclick="closeModal()">Cancel</button></div></div>`)}
-async function savePayment(id){let l=db.learners.find(x=>x.id===id),amount=Number(v("amount")),receipt=String(v("receipt")||"").trim();if(!l||!Number.isFinite(amount)||amount<=0){toast("Enter a valid payment amount greater than zero");return}if(!receipt){toast("Enter a receipt/reference number");return}if(db.payments.some(p=>String(p.receipt||"").trim().toLowerCase()===receipt.toLowerCase())){toast("This receipt/reference number is already recorded. Check payment history to avoid a duplicate.");return}const feeAssessment=ensureFeeAssessment(l,db.settings.year,db.settings.term);const payment={id:uid("P"),learner:id,class:l.class,assessedClass:feeAssessment?.className||feeClassForPeriod(l,db.settings.year,db.settings.term),feeAssessmentId:feeAssessment?.id||null,feeStructureId:feeAssessment?.feeStructureId||db.fees?.periodIds?.[periodKey(db.settings.year,db.settings.term)]||null,amount,method:v("method"),receipt,date:new Date().toISOString(),term:db.settings.term,year:db.settings.year,enteredBy:currentUser?.username||"Authenticated staff",createdAt:new Date().toISOString()};db.payments.push(payment);const synced=await save();if(synced!==true){db.payments=db.payments.filter(p=>p.id!==payment.id);localStorage.setItem(KEY,JSON.stringify(db));toast("Payment was not confirmed in the shared database. No receipt was issued; please refresh before retrying.");return}audit("Fee payment recorded: "+receipt);closeModal();Fees();toast("Payment saved successfully. Receipt: "+receipt);if(db.settings.autoFeePaymentAlerts===true&&l.parentSmsConsent===true){sendFeePaymentParentAlert(l,payment).then(result=>{db.notificationLog.push({id:uid("MSG"),learner:l.id,recipient:l.phone,type:"fee_payment",channel:"sms",createdAt:new Date().toISOString(),status:result?.results?.find(x=>String(x.channel||"").toLowerCase()==="sms")?.status||"provider_response_received",providerResponse:JSON.stringify(result||{}).slice(0,1500),paymentId:payment.id});save()}).catch(e=>{db.notificationLog.push({id:uid("MSG"),learner:l.id,recipient:l.phone,type:"fee_payment",channel:"sms",createdAt:new Date().toISOString(),status:"failed",error:String(e.message||e),paymentId:payment.id});save();console.error("Fee payment parent alert:",e);toast("Payment saved; SMS failed. The payment remains recorded.")})}}
+async function savePayment(id){let l=db.learners.find(x=>x.id===id),amount=Number(v("amount")),receipt=String(v("receipt")||"").trim();if(!l||!Number.isFinite(amount)||amount<=0){toast("Enter a valid payment amount greater than zero");return}if(!receipt){toast("Enter a receipt/reference number");return}if(db.payments.some(p=>String(p.receipt||"").trim().toLowerCase()===receipt.toLowerCase())){toast("This receipt/reference number is already recorded. Check payment history to avoid a duplicate.");return}const payment={id:uid("P"),learner:id,class:l.class,amount,method:v("method"),receipt,date:new Date().toISOString(),term:db.settings.term,year:db.settings.year,enteredBy:currentUser?.username||"Authenticated staff",createdAt:new Date().toISOString()};db.payments.push(payment);const synced=await save();if(synced!==true){db.payments=db.payments.filter(p=>p.id!==payment.id);localStorage.setItem(KEY,JSON.stringify(db));toast("Payment was not confirmed in the shared database. No receipt was issued; please refresh before retrying.");return}audit("Fee payment recorded: "+receipt);closeModal();Fees();toast("Payment saved successfully. Receipt: "+receipt);if(db.settings.autoFeePaymentAlerts===true&&l.parentSmsConsent===true){sendFeePaymentParentAlert(l,payment).then(result=>{db.notificationLog.push({id:uid("MSG"),learner:l.id,recipient:l.phone,type:"fee_payment",channel:"sms",createdAt:new Date().toISOString(),status:result?.results?.find(x=>String(x.channel||"").toLowerCase()==="sms")?.status||"provider_response_received",providerResponse:JSON.stringify(result||{}).slice(0,1500),paymentId:payment.id});save()}).catch(e=>{db.notificationLog.push({id:uid("MSG"),learner:l.id,recipient:l.phone,type:"fee_payment",channel:"sms",createdAt:new Date().toISOString(),status:"failed",error:String(e.message||e),paymentId:payment.id});save();console.error("Fee payment parent alert:",e);toast("Payment saved; SMS failed. The payment remains recorded.")})}}
 async function sendFeePaymentParentAlert(learner,payment){
   if(!cloud||!cloudUser||!cloudReady)throw new Error("Connect to the shared Supabase database first");
   const phone=normalizeKenyanPhone(learner.phone);
   if(!phone)throw new Error("No valid parent/guardian phone number is recorded");
   const {data:{session},error:sessionError}=await cloud.auth.getSession();
   if(sessionError||!session?.access_token)throw new Error("Staff session expired");
-  const ledger=feePeriodLedgerForLearner(learner,payment.year||db.settings.year,payment.term||db.settings.term),paid=ledger.paid,balance=ledger.balance,paymentDate=new Date(payment.date).toLocaleDateString("en-GB");
-  const message=`${db.settings.school||"School"}: Payment received for ${learner.name} (Adm ${learner.adm||"—"}). Amount KSh ${Number(payment.amount).toLocaleString()}, receipt ${payment.receipt||"—"}, date ${paymentDate}. Total paid this term: KSh ${paid.toLocaleString()}; outstanding balance: KSh ${balance.toLocaleString()}. ${payment.term} ${payment.year}.`;
+  const ledger=feePeriodLedgerForLearner(learner,payment.year||db.settings.year,payment.term||db.settings.term),paid=ledger.currentPaid,balance=ledger.balance,paymentDate=new Date(payment.date).toLocaleDateString("en-GB");
+  const message=`${db.settings.school||"School"}: Payment received for ${learner.name} (Adm ${learner.adm||"—"}). Amount KSh ${Number(payment.amount).toLocaleString()}, receipt ${payment.receipt||"—"}, date ${paymentDate}. Paid this term (including this payment): KSh ${paid.toLocaleString()}; total outstanding balance: KSh ${balance.toLocaleString()}. ${payment.term} ${payment.year}.`;
   const {data,error}=await cloud.functions.invoke("send-school-messages",{body:{schoolId:activeSchool.id,channel:"sms",recipients:[{learnerId:String(learner.id),name:learner.parent||"Parent/Guardian",phone,message}],smsText:message,personalized:true,messageType:"fee_payment",schoolName:String(db.settings.school||"School"),term:String(payment.term||""),year:String(payment.year||"")}});
   if(error)throw new Error(error.message||"SMS gateway request failed");
   if(!data||data.error)throw new Error(data?.error||"No response from SMS gateway");
@@ -3788,25 +3808,24 @@ async function deletePayment(id){let p=db.payments.find(x=>x.id===id);if(!p)retu
 function removeLearnerFromFees(id){let l=db.learners.find(x=>x.id===id);if(!l)return;if(confirm(`Remove ${l.name} from the fee section? The learner will be archived and hidden from active fee records.`)){l.status="Archived";save();audit("Learner removed from fee section");Fees();toast("Learner removed from fee section")}}
 function feeSettings(){const st=db.settings?.sectionStructure||{},labels=["ECDE","Primary","Junior","Senior Secondary"],configured=labels.filter(sec=>st.enabled?.[sec]===true).flatMap(sec=>(Array.isArray(st.classes?.[sec])?st.classes[sec]:[])),hasSectionConfig=labels.some(sec=>typeof st.enabled?.[sec]==="boolean"),feeClasses=hasSectionConfig?[...new Set(configured)]:classes;let inputs=feeClasses.map(c=>field(`${c} fee (KSh)`,`fee_${c}`,feeFor(c),"number")).join("");openModal(`<h2>Fees — ${esc(db.settings.term)}, ${esc(db.settings.year)}</h2><p>Set each class fee for this academic period. Previous periods remain unchanged.</p><div class="formgrid">${inputs}</div><div class="toolbar"><button onclick="saveFees()">Save Current Term Fees</button><button class="light" onclick="feeBreakdownSettings()">Configure itemised categories</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`)}
 function saveFees(){
- let k=ensurePeriodConfig(),st=db.settings?.sectionStructure||{},labels=["ECDE","Primary","Junior","Senior Secondary"],configured=labels.filter(sec=>st.enabled?.[sec]===true).flatMap(sec=>(Array.isArray(st.classes?.[sec])?st.classes[sec]:[])),hasSectionConfig=labels.some(sec=>typeof st.enabled?.[sec]==="boolean"),feeClasses=hasSectionConfig?[...new Set(configured)]:classes;
- const proposed={...(db.fees.byPeriod[k]||{})};
- for(const c of feeClasses){let el=document.getElementById("f_fee_"+c);if(el)proposed[c]=Math.max(0,Number(el.value||0));}
- db.fees.configuredPeriods||(db.fees.configuredPeriods={});
- db.fees.periodIds||(db.fees.periodIds={});
- if(!db.fees.periodIds[k])db.fees.periodIds[k]=uid("FST");
- // Keep an immutable versioned audit snapshot. A new academic period always receives
- // its own permanent structure ID through ensurePeriodConfig().
- db.fees.structureHistory||(db.fees.structureHistory=[]);
- const structureId=db.fees.periodIds[k],now=new Date().toISOString();
- db.fees.structureHistory.push({revisionId:uid("FSV"),feeStructureId:structureId,periodKey:k,year:String(db.settings.year),term:String(db.settings.term),classFees:{...proposed},savedAt:now,savedBy:currentUser?.username||"Authenticated staff"});
- db.fees.byPeriod[k]=proposed;db.fees.configuredPeriods[k]=true;
- // Existing learner assessments are historical snapshots and MUST NOT be recalculated.
- // Only create missing assessments after the current fee structure has been saved.
- for(const learner of (db.learners||[])){
-  const exists=(db.feeAssessments||[]).some(x=>String(x.learnerId)===String(learner.id)&&String(x.periodKey)===k);
-  if(!exists)ensureFeeAssessment(learner,db.settings.year,db.settings.term);
- }
- persistFeeAssessmentsIfNeeded();save();audit(`Fee structure ${structureId} saved for ${db.settings.term}, ${db.settings.year}; existing learner assessments preserved`);closeModal();Fees();toast("Fee structure saved. Existing learner assessments were preserved.");
+  let k=ensurePeriodConfig(),st=db.settings?.sectionStructure||{},labels=["ECDE","Primary","Junior","Senior Secondary"],configured=labels.filter(sec=>st.enabled?.[sec]===true).flatMap(sec=>(Array.isArray(st.classes?.[sec])?st.classes[sec]:[])),hasSectionConfig=labels.some(sec=>typeof st.enabled?.[sec]==="boolean"),feeClasses=hasSectionConfig?[...new Set(configured)]:classes;
+  const next={...(db.fees.byPeriod[k]||{})};
+  for(const c of feeClasses){let el=document.getElementById("f_fee_"+c);if(el)next[c]=Math.max(0,Number(el.value||0));}
+  db.fees.configuredPeriods||(db.fees.configuredPeriods={});db.fees.configuredPeriods[k]=true;
+  db.fees.structureVersions||(db.fees.structureVersions=[]);
+  db.fees.periodIds||(db.fees.periodIds={});
+  // Each saved revision gets a permanent identity and immutable snapshot.
+  // Existing learner assessments retain their original assessed amount/class.
+  const structureId=uid("FST"),now=new Date().toISOString();
+  db.fees.structureVersions.push({id:structureId,periodKey:k,year:String(db.settings.year),term:String(db.settings.term),fees:cloneDb(next),createdAt:now,createdBy:currentUser?.username||"Authenticated staff"});
+  db.fees.periodIds[k]=structureId;
+  db.fees.byPeriod[k]=next;
+  db.feeAssessments=db.feeAssessments||[];
+  for(const learner of (db.learners||[])){
+    const existing=db.feeAssessments.find(x=>String(x.learnerId)===String(learner.id)&&String(x.periodKey)===k);
+    if(!existing)ensureFeeAssessment(learner,db.settings.year,db.settings.term);
+  }
+  persistFeeAssessmentsIfNeeded();save();audit(`Fee structure version ${structureId} saved for ${db.settings.term}, ${db.settings.year}; existing learner assessments preserved`);closeModal();Fees();toast("Fee structure saved. Existing learner assessments were preserved.");
 }
 function Subjects(){ensurePeriodConfig();document.getElementById("content").innerHTML=`<div class="card"><h2>Subject Management</h2><p class="small">Subjects are configurable by academic year and term. Add a subject to one class, a whole section, or all classes. Deactivation hides it from current marks while historical marks remain intact.</p><div class="formgrid">${field("Academic Year","sy",db.settings.year,"number")}${field("Term","st",db.settings.term,"select",["Term 1","Term 2","Term 3"])}${field("Class","sc","Grade 7","select",classes)}</div><div class="toolbar"><button onclick="renderSubjects()">Open Class Subjects</button><button onclick="addSubject()">+ Add Subject</button><button class="light" onclick="subjectCatalog()">Subject Catalog</button></div><div id="subout" style="margin-top:15px"></div></div>`}
 function subjectPeriod(){return {year:String(v("sy")||db.settings.year),term:v("st")||db.settings.term}}
