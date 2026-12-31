@@ -1,0 +1,129 @@
+
+/* JengaEdu V13.1 — timetable operations + fair duty roster */
+(function(){
+  if(typeof db==="undefined") return;
+  db.dutyRosters=Array.isArray(db.dutyRosters)?db.dutyRosters:[];
+  db.dutyEligibility=db.dutyEligibility&&typeof db.dutyEligibility==="object"?db.dutyEligibility:{};
+  db.dutySettings=db.dutySettings&&typeof db.dutySettings==="object"?db.dutySettings:{};
+  db.schoolControls=db.schoolControls||{};
+  db.schoolControls.timetable=db.schoolControls.timetable||{};
+
+  const oldTimetable=window.Timetable;
+  window.Timetable=function(){
+    oldTimetable();
+    const host=document.querySelector("#content .timetable-page");
+    if(!host || document.getElementById("jdu-timetable-config")) return;
+    const sections=["ECDE","Lower Primary","Upper Primary","Junior","Senior Secondary"];
+    const sec=document.getElementById("f_ts")?.value||"Senior Secondary";
+    const cfg=db.schoolControls.timetable[sec]||{};
+    const days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+    const selected=Array.isArray(cfg.operatingDays)?cfg.operatingDays:["Monday","Tuesday","Wednesday","Thursday","Friday"];
+    const breaks=Array.isArray(cfg.breakPeriods)?cfg.breakPeriods:[["10:00","10:30"],["11:50","12:00"]];
+    const preps=Array.isArray(cfg.prepPeriods)?cfg.prepPeriods:[];
+    const activities=Array.isArray(cfg.activityPeriods)?cfg.activityPeriods:[];
+    const row=(a)=>a.map((x,i)=>`<div class="jdu-period-row"><input type="time" value="${x[0]||"10:00"}" aria-label="Start time"><input type="time" value="${x[1]||"10:30"}" aria-label="End time"><button type="button" class="light" onclick="this.parentElement.remove()">Remove</button></div>`).join("");
+    host.insertAdjacentHTML("beforeend",`<section class="card jdu-config" id="jdu-timetable-config">
+      <div class="pagehero"><div><h2>⚙️ School timetable settings</h2><p>Settings are saved independently for this school's selected section.</p></div><span class="badge">School-specific</span></div>
+      <div class="formgrid">
+        <div class="field"><label>Opening time</label><input id="jdu-start" type="time" value="${cfg.startTime||"08:00"}"></div>
+        <div class="field"><label>Closing time</label><input id="jdu-end" type="time" value="${cfg.endTime||"15:30"}"></div>
+        <div class="field"><label>Lesson duration (minutes)</label><input id="jdu-duration" type="number" min="10" max="180" step="5" value="${Number(cfg.lessonDuration)||40}"></div>
+        <div class="field"><label>Day schedule</label><span class="small">Select the days this section operates.</span><div class="jdu-days">${days.map(d=>`<label><input type="checkbox" value="${d}" ${selected.includes(d)?"checked":""}> ${d}</label>`).join("")}</div></div>
+      </div>
+      <h3>Breaks</h3><p class="small">Add one, two, three or more breaks. They are treated as unavailable lesson time.</p><div id="jdu-breaks">${row(breaks)}</div><button type="button" class="light" onclick="jduAddPeriod('jdu-breaks')">＋ Add break</button>
+      <h3 style="margin-top:18px">Preps / supervised study</h3><p class="small">Add morning, afternoon, evening, night or weekend prep sessions.</p><div id="jdu-preps">${row(preps)}</div><button type="button" class="light" onclick="jduAddPeriod('jdu-preps')">＋ Add prep period</button>
+      <h3 style="margin-top:18px">Other activities</h3><div id="jdu-activities">${row(activities)}</div><button type="button" class="light" onclick="jduAddPeriod('jdu-activities')">＋ Add activity</button>
+      <div class="toolbar" style="margin-top:16px"><button class="success" type="button" onclick="jduSaveTimetableConfig()">Save section timetable settings</button><span class="small">Different sections can have different operating days, lesson duration, breaks and prep periods.</span></div>
+    </section>`);
+  };
+  window.jduAddPeriod=function(id){
+    const el=document.getElementById(id);if(!el)return;
+    el.insertAdjacentHTML("beforeend",`<div class="jdu-period-row"><input type="time" value="10:00" aria-label="Start time"><input type="time" value="10:30" aria-label="End time"><button type="button" class="light" onclick="this.parentElement.remove()">Remove</button></div>`);
+  };
+  window.jduSaveTimetableConfig=async function(){
+    const sec=document.getElementById("f_ts")?.value||"Senior Secondary";
+    const days=[...document.querySelectorAll("#jdu-timetable-config .jdu-days input:checked")].map(x=>x.value);
+    if(!days.length){toast("Select at least one operating day.");return;}
+    const read=id=>[...document.querySelectorAll(`#${id} .jdu-period-row`)].map(r=>[r.children[0].value,r.children[1].value]).filter(x=>x[0]&&x[1]&&x[0]<x[1]);
+    const startTime=document.getElementById("jdu-start").value,endTime=document.getElementById("jdu-end").value,duration=Number(document.getElementById("jdu-duration").value);
+    if(!startTime||!endTime||startTime>=endTime||!Number.isFinite(duration)||duration<10||duration>180){toast("Check opening, closing and lesson duration.");return;}
+    const breakPeriods=read("jdu-breaks"),prepPeriods=read("jdu-preps"),activityPeriods=read("jdu-activities");
+    const blocked=[...breakPeriods,...prepPeriods,...activityPeriods].map(x=>[x[0],x[1]]);
+    const toMin=x=>{const [h,m]=x.split(":").map(Number);return h*60+m;};
+    const toTime=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+    const slots=[];let cursor=toMin(startTime),finish=toMin(endTime),guard=0;
+    while(cursor+duration<=finish&&guard++<100){const end=cursor+duration;const clash=blocked.some(b=>cursor<toMin(b[1])&&end>toMin(b[0]));if(!clash)slots.push(`${toTime(cursor)}–${toTime(end)}`);cursor=end;}
+    if(!slots.length){toast("These settings leave no lesson periods. Shorten breaks/preps or extend the school day.");return;}
+    db.schoolControls.timetable[sec]={...(db.schoolControls.timetable[sec]||{}),startTime,endTime,lessonDuration:duration,operatingDays:days,breakPeriods,prepPeriods,activityPeriods,slots,updatedAt:new Date().toISOString()};
+    const ok=await save();if(ok!==true){toast("Settings were not confirmed as saved. Please retry.");return;}
+    if(typeof audit==="function")audit(`Timetable settings updated for ${sec}`);
+    toast(`${sec} timetable settings saved.`);
+  };
+
+  function dutyRoleAllowed(){return ["school_admin","headteacher","deputy_headteacher"].includes(String(cloudStaffRole||""));}
+  function teacherKey(t){return String(t.id||t.name||"");}
+  function dutyCount(tid,period){return db.dutyRosters.filter(r=>r.status!=="cancelled"&&(r.assignments||[]).some(a=>String(a.teacherId)===String(tid))&&(!period||r.term===period.term&&String(r.year)===String(period.year))).length;}
+  function rosterTeacherEligible(tid,category){const v=db.dutyEligibility[category]||{};return v[tid]!==false;}
+  window.DutyRoster=function(){
+    const teachers=(db.teachers||[]).filter(t=>t.active!==false);
+    const categories=["General weekly duty","Morning assembly","Evening preps","Saturday duty","Night supervision","Dining hall","Gate supervision","Compound supervision"];
+    const category=db.dutySettings.category||categories[0];
+    const eligible=teachers.filter(t=>rosterTeacherEligible(teacherKey(t),category));
+    const period={term:db.settings.term,year:String(db.settings.year)};
+    const history=teachers.map(t=>({t,n:dutyCount(teacherKey(t),period),all:dutyCount(teacherKey(t))})).sort((a,b)=>a.n-b.n||a.all-b.all);
+    const rows=history.map(({t,n,all})=>`<tr><td><label><input type="checkbox" data-duty-teacher="${esc(teacherKey(t))}" ${rosterTeacherEligible(teacherKey(t),category)?"checked":""}> ${esc(t.name||"Unnamed teacher")}</label></td><td>${n}</td><td>${all}</td><td>${esc(t.role||"")}</td></tr>`).join("");
+    const saved=db.dutyRosters.filter(r=>String(r.year)===period.year&&r.term===period.term).sort((a,b)=>String(b.startDate||"").localeCompare(String(a.startDate||"")));
+    document.getElementById("content").innerHTML=`<div class="pagehero"><div><span class="eyebrow">STAFF MANAGEMENT</span><h2>Duty Roster & Fair Rotation</h2><p>Deputy selects eligible teachers. JengaEdu then balances assignments using current-term and historical duty records.</p></div><span class="badge bright">${eligible.length} eligible teachers</span></div>
+    <div class="card"><div class="formgrid"><div class="field"><label>Duty category</label><select id="dr-category">${categories.map(x=>`<option ${x===category?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>Roster start date</label><input id="dr-start" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label>Number of weeks</label><input id="dr-weeks" type="number" min="1" max="16" value="1"></div><div class="field"><label>Teachers per week</label><input id="dr-count" type="number" min="1" max="20" value="2"></div></div>
+    <h3>Choose eligible teachers</h3><p class="small">The deputy can save the selected list as the default for this duty category. Excluded teachers will not be selected by the generator.</p><div class="toolbar"><button type="button" class="light" onclick="jduSelectDuty(true)">Select all</button><button type="button" class="light" onclick="jduSelectDuty(false)">Clear selection</button><button type="button" class="light" onclick="jduSaveEligibility()">Save eligibility</button></div>
+    <div class="tablewrap"><table class="table"><thead><tr><th>Eligible teacher</th><th>Current term duties</th><th>All recorded duties</th><th>Role</th></tr></thead><tbody>${rows||'<tr><td colspan="4">No active teachers in the register.</td></tr>'}</tbody></table></div>
+    <div class="toolbar"><button class="success" type="button" onclick="jduGenerateDutyRoster()">Generate fair roster</button><button class="light" type="button" onclick="jduApproveDutyRoster()">Approve & publish latest</button><button class="light" type="button" onclick="jduPrintDutyRoster()">Print / Download A4</button></div><div id="jdu-roster-preview"></div></div>
+    <div class="card"><h3>Saved duty rosters · ${esc(period.term)} ${esc(period.year)}</h3><div class="tablewrap"><table class="table"><thead><tr><th>Start date</th><th>Duty</th><th>Weeks</th><th>Assignments</th><th>Status</th></tr></thead><tbody>${saved.map(r=>`<tr><td>${esc(r.startDate)}</td><td>${esc(r.category)}</td><td>${r.weeks}</td><td>${(r.assignments||[]).length}</td><td>${esc(r.status||"Draft")}</td></tr>`).join("")||'<tr><td colspan="5">No duty rosters saved for this term.</td></tr>'}</tbody></table></div></div>`;
+    document.getElementById("dr-category").addEventListener("change",()=>{db.dutySettings.category=document.getElementById("dr-category").value;DutyRoster();});
+  };
+  window.jduSelectDuty=function(v){document.querySelectorAll("[data-duty-teacher]").forEach(x=>x.checked=!!v);};
+  window.jduSaveEligibility=async function(){
+    if(!dutyRoleAllowed()){toast("Only the deputy headteacher, headteacher or school administrator can change duty eligibility.");return;}
+    const category=document.getElementById("dr-category").value;db.dutyEligibility[category]={};
+    document.querySelectorAll("[data-duty-teacher]").forEach(x=>db.dutyEligibility[category][x.dataset.dutyTeacher]=x.checked);
+    db.dutySettings.category=category;const ok=await save();if(ok!==true){toast("Eligibility save was not confirmed.");return;}
+    if(typeof audit==="function")audit(`Duty eligibility updated for ${category}`);
+    toast("Duty eligibility saved.");DutyRoster();
+  };
+  window.jduGenerateDutyRoster=async function(){
+    if(!dutyRoleAllowed()){toast("Duty roster generation is restricted to the deputy, headteacher or school administrator.");return;}
+    const category=document.getElementById("dr-category").value,start=document.getElementById("dr-start").value,weeks=Math.max(1,Math.min(16,Number(document.getElementById("dr-weeks").value||1))),perWeek=Math.max(1,Math.min(20,Number(document.getElementById("dr-count").value||2)));
+    if(!start){toast("Choose a roster start date.");return;}
+    const chosen=(db.teachers||[]).filter(t=>t.active!==false&&rosterTeacherEligible(teacherKey(t),category));
+    if(chosen.length<perWeek){toast("There are fewer eligible teachers than the number required per week.");return;}
+    const sorted=chosen.slice().sort((a,b)=>dutyCount(teacherKey(a),{term:db.settings.term,year:String(db.settings.year)})-dutyCount(teacherKey(b),{term:db.settings.term,year:String(db.settings.year)})||dutyCount(teacherKey(a))-dutyCount(teacherKey(b))||String(a.name).localeCompare(String(b.name)));
+    const assignments=[];let cursor=0;
+    for(let w=0;w<weeks;w++){
+      const weekStart=new Date(start+"T12:00:00");weekStart.setDate(weekStart.getDate()+w*7);
+      const week=sorted.slice().sort((a,b)=>{
+        const recent=(t)=>db.dutyRosters.filter(r=>(r.assignments||[]).some(x=>String(x.teacherId)===teacherKey(t))).reduce((m,r)=>Math.max(m,new Date(r.startDate||0).getTime()),0);
+        return dutyCount(teacherKey(a),{term:db.settings.term,year:String(db.settings.year)})-dutyCount(teacherKey(b),{term:db.settings.term,year:String(db.settings.year)})||recent(a)-recent(b)||String(a.name).localeCompare(String(b.name));
+      });
+      const picked=[];for(let j=0;j<perWeek;j++){const t=week[(cursor+j)%week.length];picked.push(t);assignments.push({week:w+1,date:weekStart.toISOString().slice(0,10),teacherId:teacherKey(t),teacherName:t.name,category});}
+      cursor=(cursor+perWeek)%week.length;
+    }
+    const roster={id:typeof uid==="function"?uid("DR"):"DR"+Date.now(),schoolId:activeSchool?.id||null,year:String(db.settings.year),term:db.settings.term,category,startDate:start,weeks,teachersPerWeek:perWeek,assignments,status:"Draft",createdAt:new Date().toISOString(),createdBy:currentUser?.username||"staff"};
+    db.dutyRosters.unshift(roster);const ok=await save();if(ok!==true){db.dutyRosters=db.dutyRosters.filter(x=>x.id!==roster.id);toast("Roster save was not confirmed. No success has been reported.");return;}
+    if(typeof audit==="function")audit(`Duty roster generated: ${category}, ${weeks} week(s)`);
+    const out=document.getElementById("jdu-roster-preview");if(out)out.innerHTML=jduRosterHTML(roster);
+    toast("Duty roster generated and saved as draft.");
+  };
+  window.jduApproveDutyRoster=async function(){
+    if(!["school_admin","headteacher"].includes(String(cloudStaffRole||""))){toast("Only the headteacher or school administrator can approve and publish a duty roster.");return;}
+    const r=db.dutyRosters[0];if(!r){toast("Generate a duty roster first.");return;}
+    if(r.status==="Published"){toast("This roster is already published.");return;}
+    r.status="Published";r.approvedAt=new Date().toISOString();r.approvedBy=currentUser?.username||"school administrator";
+    const ok=await save();if(ok!==true){r.status="Draft";toast("Approval was not confirmed as saved.");return;}
+    if(typeof audit==="function")audit(`Duty roster approved and published: ${r.category}`);
+    toast("Duty roster approved and published.");DutyRoster();
+  };
+  window.jduRosterHTML=function(r){return `<div class="report jdu-print"><h2>${esc(db.settings.school||"School")}</h2><h3>${esc(r.category)} duty roster</h3><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table class="table"><thead><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr></thead><tbody>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</tbody></table></div>`;};
+  window.jduPrintDutyRoster=function(){const r=db.dutyRosters[0];if(!r){toast("Generate a duty roster first.");return;}const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print the roster.");return;}w.document.write(`<html><head><title>Duty Roster</title><style>body{font:12pt 'Times New Roman';padding:18px}h1,h2,h3{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #555;padding:8px}th{background:#e8efff}@page{size:A4 portrait;margin:12mm}</style></head><body><h1>${esc(db.settings.school||"School")}</h1><h2>${esc(r.category)} DUTY ROSTER</h2><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();};
+  const originalShow=window.show;
+  if(typeof originalShow==="function")window.show=function(page){if(page==="DutyRoster"){originalShow("Dashboard");window.currentPage="DutyRoster";document.getElementById("pageTitle").textContent="Duty Roster";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="DutyRoster"));DutyRoster();return;}return originalShow(page);};
+})();
