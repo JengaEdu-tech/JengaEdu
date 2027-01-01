@@ -1448,26 +1448,63 @@ function publishCurrentFeeStructure(){
 
 async function publishDutyRosterToParents(){
  try{
-  if(!cloudReady||!cloudUser||!activeSchool?.id)return toast("Sign in to the active school workspace first.");
-  const saved=Array.isArray(db.dutyRosters)?db.dutyRosters:[];
-  if(!saved.length)return toast("Generate a duty roster before publishing.");
-  // Support the current weekly-assignment format and the older daily-row format.
-  const modern=saved.find(r=>Array.isArray(r.assignments)&&r.assignments.length);
-  let rows=[];
-  if(modern){
-   if(modern.status!=="Published")return toast("Approve the latest duty roster first using ‘Approve & publish latest’, then publish it to parents.");
-   rows=modern.assignments.map(a=>({date:a.date||modern.startDate||"",staffName:a.teacherName||a.staffName||"",dutyType:a.category||modern.category||"Duty",notes:a.notes||"",week:a.week}));
-  }else{
-   rows=saved.filter(r=>r&&r.date).map(r=>({date:r.date,staffName:r.staffName||r.teacherName||"",dutyType:r.dutyType||r.category||"Duty",notes:r.notes||""}));
+  if(typeof cloud==="undefined"||!cloud||!cloudUser||!activeSchool?.id){
+   toast("Please sign in to the school administrator workspace, then try again.");
+   return;
   }
+  const saved=Array.isArray(db?.dutyRosters)?db.dutyRosters:[];
+  if(!saved.length){
+   toast("No duty roster has been generated yet. Generate and save a roster first.");
+   return;
+  }
+  // The current generator stores one row per school day. Also support legacy
+  // weekly records, without requiring an unrelated approval workflow.
+  let rows=saved.flatMap(r=>{
+   if(Array.isArray(r?.assignments)){
+    return r.assignments.map(a=>({
+     date:a.date||r.startDate||"",
+     staffName:a.teacherName||a.staffName||"",
+     dutyType:a.dutyType||a.category||r.category||"General duty",
+     notes:a.notes||r.notes||""
+    }));
+   }
+   if(r?.date){
+    return [{
+     date:r.date,
+     staffName:r.staffName||r.teacherName||"",
+     dutyType:r.dutyType||r.category||"General supervision",
+     notes:r.notes||""
+    }];
+   }
+   return [];
+  });
+  rows=rows.filter(r=>r.date&&r.staffName);
   rows.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  if(!rows.length)return toast("The saved duty roster has no assignments to publish.");
-  const body=`<p>This is the approved teachers' duty roster for ${esc(modern?.term||db.settings.term||"")} ${esc(modern?.year||db.settings.year||"")}.</p><table><thead><tr><th>Week / Date</th><th>Teacher on duty</th><th>Duty</th><th>Instructions</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${modern?`Week ${esc(r.week??"")} · `:""}${esc(r.date)}</td><td>${esc(r.staffName)}</td><td>${esc(r.dutyType)}</td><td>${esc(r.notes||"—")}</td></tr>`).join("")}</tbody></table>`;
+  if(!rows.length){
+   toast("The saved roster contains no complete date and teacher assignments.");
+   return;
+  }
+  const term=String(db?.settings?.term||"");
+  const year=String(db?.settings?.year||new Date().getFullYear());
+  const body=`<p>This is the official teachers' duty roster for ${esc(term)} ${esc(year)}.</p>
+   <table><thead><tr><th>Date</th><th>Teacher on duty</th><th>Duty</th><th>Instructions</th></tr></thead>
+   <tbody>${rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.staffName)}</td><td>${esc(r.dutyType)}</td><td>${esc(r.notes||"—")}</td></tr>`).join("")}</tbody></table>`;
   const html=parentPublicationHtmlShell("OFFICIAL TEACHERS' DUTY ROSTER",body);
-  const term=modern?.term||db.settings.term||"",year=modern?.year||db.settings.year||"";
-  const ok=await parentUpsertSchoolPublication("duty_roster",`Teachers' Duty Roster — ${term} ${year}`,`Official teachers' duty roster for ${term} ${year}.`,html,{term,year:String(year),category:modern?.category||"General duty",record_count:rows.length,roster_id:modern?.id||null});
-  if(ok)toast("Duty roster published to the Parents Website.");
- }catch(error){console.error("Duty roster publication failed",error);toast("Duty roster could not be published: "+(error?.message||"Unexpected error"));}
+  const ok=await parentUpsertSchoolPublication(
+   "duty_roster",
+   `Teachers' Duty Roster — ${term} ${year}`,
+   `Official teachers' duty roster for ${term} ${year}.`,
+   html,
+   {term,year,record_count:rows.length,roster_format:"daily"}
+  );
+  if(ok){
+   toast("Duty roster published successfully to the Parents Website.");
+   if(typeof ParentsWebsitePublishing==="function")ParentsWebsitePublishing();
+  }
+ }catch(error){
+  console.error("Duty roster publishing error:",error);
+  toast("Publishing failed: "+(error?.message||String(error)));
+ }
 }
 
 function teacherAssignmentPublishForm(){
