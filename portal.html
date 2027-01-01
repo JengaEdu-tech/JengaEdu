@@ -38,6 +38,7 @@
  #reportArea .reportfoot{display:block!important}
 }
 </style></head><body><main class="wrap"><nav class="topnav no-print"><a href="index.html">← JengaEdu Home</a><span>Parent &amp; guardian access</span></nav><header class="brand"><div class="brandrow"><div class="logo">J</div><div><h1>JengaEdu</h1><p>Parent & Learner Results Portal</p></div></div><span class="tag">Secure school results access · Mobile friendly</span></header>
+<section class="card hidden no-print" id="portalInviteActivation"><h2>🔐 Activate your parent / learner account</h2><p class="muted">You have been invited by your school. Enter the email address that received the invitation and create your own private password.</p><div class="field"><label for="portalActivationEmail">Invited email address</label><input id="portalActivationEmail" type="email" autocomplete="email" placeholder="parent@example.com"></div><div class="field"><label for="portalActivationPassword">Create password</label><input id="portalActivationPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"></div><div class="field"><label for="portalActivationConfirm">Confirm password</label><input id="portalActivationConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="Enter the password again"></div><button type="button" id="portalActivateButton" onclick="activateParentInvitation()">Create my account</button><p class="tiny" id="portalActivationStatus" role="status"></p></section>
 <section class="card" id="lookupCard"><h2>Find your learner's results</h2><p class="muted">Choose your child's school, enter the learner's admission number and full name. No parent phone number, OTP or JengaEdu account is required.</p>
 <div class="field"><label for="schoolSearch">1. Search for your school</label><input id="schoolSearch" placeholder="Type school name…" autocomplete="off"><div id="schoolList" class="schoollist"><div class="school-option">Loading schools…</div></div><div id="selectedSchool" class="selected-school hidden"></div></div>
 <div class="grid"><div class="field"><label for="admission">2. Admission number</label><input id="admission" autocomplete="off" placeholder="e.g. KPS/001/2026"></div><div class="field"><label for="learnerName">Learner's full name</label><input id="learnerName" autocomplete="name" placeholder="As registered at school"></div></div>
@@ -111,5 +112,35 @@ function downloadLeaveOutPermit(index){
 
 function downloadReport(){const report=$('reportArea');if(!reportData||!report?.querySelector('.report')){alert('No examination report is available to download yet. Select a published assessment first.');return}const oldTitle=document.title;const learner=reportData.learner||{};document.title=`${(learner.name||'Learner').replace(/[^a-z0-9_-]+/gi,'_')}_${(learner.adm||'Report').replace(/[^a-z0-9_-]+/gi,'_')}_JengaEdu_Report`;const restore=()=>{document.title=oldTitle;window.removeEventListener('afterprint',restore)};window.addEventListener('afterprint',restore);window.print();setTimeout(restore,3000)}
 function searchAnotherLearner(){reportData=null;leaveoutData=null;attendancePermissionData=[];publishedItems=[];publicationLoadError='';$('publishedInfoArea').innerHTML='';$('leaveoutArea').innerHTML='';$('attendancePermissionArea').innerHTML='';$('resultsCard').classList.add('hidden');$('lookupCard').classList.remove('hidden');$('admission').value='';$('learnerName').value='';$('status').classList.add('hidden');$('admission').focus()}
-init();
+async function initPortalInvitation(){
+ const params=new URLSearchParams(location.search),token=params.get('portal_invite'),schoolId=params.get('school');
+ if(!token||!schoolId)return;
+ $('portalInviteActivation').classList.remove('hidden');
+ const {data:{session}}=await sb.auth.getSession();
+ if(session?.user){await acceptParentInvitation(token);}
+}
+async function activateParentInvitation(){
+ const params=new URLSearchParams(location.search),token=params.get('portal_invite'),schoolId=params.get('school');
+ const email=$('portalActivationEmail').value.trim().toLowerCase(),password=$('portalActivationPassword').value,confirm=$('portalActivationConfirm').value,status=$('portalActivationStatus'),button=$('portalActivateButton');
+ if(!token||!schoolId){status.textContent='This invitation link is incomplete. Ask the school to issue another invitation.';return;}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){status.textContent='Enter a valid email address.';return;}
+ if(password.length<8||password!==confirm){status.textContent='Use at least 8 characters and make sure both passwords match.';return;}
+ button.disabled=true;button.textContent='Creating account…';status.textContent='';
+ try{
+  const redirect=new URL(location.href);redirect.searchParams.set('portal_invite',token);redirect.searchParams.set('school',schoolId);
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect.toString(),data:{jengaedu_portal_user:true}}});
+  if(error)throw error;
+  if(data.session){await acceptParentInvitation(token);return;}
+  status.textContent='Account registration started. Check your email, verify your address, then open the invitation link again to finish activation.';
+ }catch(e){status.textContent=e.message||'Account creation failed. Please try again or contact the school.';button.disabled=false;button.textContent='Create my account';}
+}
+async function acceptParentInvitation(token){
+ const status=$('portalActivationStatus');
+ try{const {data:{session}}=await sb.auth.getSession();if(!session?.user){if(status)status.textContent='Verify your email, then reopen this invitation link.';return;}
+  const {error}=await sb.rpc('accept_school_portal_invitation',{p_token:token});if(error)throw error;
+  if(status)status.textContent='Your account is active and your learner link has been confirmed. You can now use the parent portal.';
+  history.replaceState({},document.title,location.pathname+'?school='+encodeURIComponent(new URLSearchParams(location.search).get('school')||''));
+ }catch(e){if(status)status.textContent='Invitation could not be activated: '+(e.message||String(e));}
+}
+init();initPortalInvitation();
 </script></body></html>
