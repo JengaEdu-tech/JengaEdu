@@ -1449,6 +1449,44 @@ function publishCurrentFeeStructure(){
 function teachingLessonKey(x){return [x.teacherId||'',x.className||'',x.subject||'',x.date||'',x.lesson||x.schemeId||''].map(v=>String(v).trim().toLowerCase()).join('|');}
 function teachingVerifiedLessons(schemeId){const seen=new Set();return (db.recordsOfWork||[]).filter(x=>String(x.schemeId||'')===String(schemeId)&&x.status==='verified'&&x.lessonStatus==='completed').filter(x=>{const k=teachingLessonKey(x);if(seen.has(k))return false;seen.add(k);return true;});}
 
+
+/* ---------- Staff duty roster ---------- */
+function DutyRoster(){
+  normalizeDbShape();
+  const c=document.getElementById("content");
+  if(!c)return;
+  const staff=(db.teachers||[]).filter(t=>t&&t.status!=="Archived");
+  const rows=(db.dutyRosters||[]).slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+  const staffOptions=staff.map(t=>`<option value="${esc(t.id)}">${esc(t.name||"Unnamed staff")}</option>`).join("");
+  c.innerHTML=`<div class="pagehero"><div><span class="eyebrow">STAFF MANAGEMENT</span><h2>🔄 Duty Roster</h2><p>Assign staff members to school duties and keep a record of the duty schedule.</p></div></div>
+  <div class="card"><h3>Create duty assignment</h3>
+  ${staff.length?`<div class="grid grid-3"><div class="field"><label for="dr_staff">Staff member</label><select id="dr_staff">${staffOptions}</select></div><div class="field"><label for="dr_date">Duty date</label><input id="dr_date" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label for="dr_type">Duty type</label><select id="dr_type"><option>Morning duty</option><option>Break duty</option><option>Lunch duty</option><option>Evening duty</option><option>Weekend duty</option><option>General supervision</option><option>Other</option></select></div><div class="field"><label for="dr_location">Location / area</label><input id="dr_location" placeholder="e.g. Main gate, dining hall"></div><div class="field"><label for="dr_shift">Time / shift</label><input id="dr_shift" placeholder="e.g. 7:00 AM – 8:00 AM"></div><div class="field"><label for="dr_notes">Instructions / notes</label><input id="dr_notes" placeholder="Optional instructions"></div></div><button class="primary" onclick="saveDutyRosterEntry()">Save duty assignment</button>`:`<p>No staff members have been registered. Add staff in Staff Management before creating a duty roster.</p>`}</div>
+  <div class="card"><div class="row-between"><h3>Duty schedule</h3><button class="secondary" onclick="printDutyRoster()">Print roster</button></div>
+  ${rows.length?`<div class="tablewrap"><table class="table"><thead><tr><th>Date</th><th>Staff member</th><th>Duty</th><th>Location</th><th>Time</th><th>Instructions</th><th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.date||"")}</td><td>${esc(r.staffName||"")}</td><td>${esc(r.dutyType||"")}</td><td>${esc(r.location||"—")}</td><td>${esc(r.shift||"—")}</td><td>${esc(r.notes||"—")}</td><td><button class="danger small" onclick="deleteDutyRosterEntry('${esc(r.id)}')">Delete</button></td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">No duty assignments have been created yet.</p>`}</div>`;
+}
+function saveDutyRosterEntry(){
+  const staffId=document.getElementById("dr_staff")?.value;
+  const staff=(db.teachers||[]).find(t=>String(t.id)===String(staffId));
+  const date=document.getElementById("dr_date")?.value;
+  if(!staff||!date){toast("Select a staff member and duty date.");return;}
+  if(!Array.isArray(db.dutyRosters))db.dutyRosters=[];
+  db.dutyRosters.push({id:"DUTY-"+Date.now(),staffId:staff.id,staffName:staff.name||"Unnamed staff",date,dutyType:document.getElementById("dr_type")?.value||"General supervision",location:document.getElementById("dr_location")?.value.trim()||"",shift:document.getElementById("dr_shift")?.value.trim()||"",notes:document.getElementById("dr_notes")?.value.trim()||"",createdAt:new Date().toISOString()});
+  save();show("DutyRoster");toast("Duty assignment saved.");
+}
+function deleteDutyRosterEntry(id){
+  if(!confirm("Delete this duty assignment?"))return;
+  db.dutyRosters=(db.dutyRosters||[]).filter(r=>String(r.id)!==String(id));
+  save();show("DutyRoster");toast("Duty assignment deleted.");
+}
+function printDutyRoster(){
+  const table=document.querySelector("#content .tablewrap");
+  if(!table){toast("There is no duty roster to print.");return;}
+  const w=window.open("","_blank","width=1000,height=800");
+  if(!w){toast("Allow pop-ups to print the duty roster.");return;}
+  w.document.write(`<!doctype html><html><head><title>Staff Duty Roster</title><style>body{font-family:Arial;padding:24px}h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #777;padding:8px;text-align:left}button{display:none}</style></head><body><h2>${esc(db.settings?.school||"School")} – Staff Duty Roster</h2>${table.innerHTML}</body></html>`);
+  w.document.close();w.focus();w.print();
+}
+
 function show(page){
   refreshJengaSubscriptionRenewalAlert();
   if(subscriptionRestricted&&page!=="Billing")page="Billing";
@@ -1989,7 +2027,7 @@ function SchoolCommandCentre(){
       Teachers,StaffManagement,Marks,Exams,
       QuestionPapers,
       LibraryInventory,SportsGames,
-      Rankings,Attendance,Reports,Performance,Fees,Capitation,Timetable,EventsCalendar,Opportunities,Subjects,Settings,
+      Rankings,Attendance,Reports,Performance,Fees,Capitation,Timetable,DutyRoster,EventsCalendar,Opportunities,Subjects,Settings,
       ParentContacts,
       SchoolPortal,
       // The sidebar uses ParentPortalPublishing; retain the implementation's
