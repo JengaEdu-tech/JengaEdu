@@ -1463,7 +1463,7 @@ async function publishDutyRosterToParents(){
    if(Array.isArray(r?.assignments)){
     return r.assignments.map(a=>({
      date:a.date||r.startDate||"",
-     staffName:a.teacherName||a.staffName||((db.teachers||[]).find(t=>String(t.id)===String(a.teacherId)||String(t.staffId)===String(a.teacherId))||{}).name||"",
+     staffName:a.teacherName||a.staffName||"",
      dutyType:a.dutyType||a.category||r.category||"General duty",
      notes:a.notes||r.notes||""
     }));
@@ -1486,7 +1486,6 @@ async function publishDutyRosterToParents(){
   }
   const term=String(db?.settings?.term||"");
   const year=String(db?.settings?.year||new Date().getFullYear());
-  if(!confirm(`Publish ${rows.length} duty assignment(s) for ${term} ${year} to the Parents Website?`))return;
   const body=`<p>This is the official teachers' duty roster for ${esc(term)} ${esc(year)}.</p>
    <table><thead><tr><th>Date</th><th>Teacher on duty</th><th>Duty</th><th>Instructions</th></tr></thead>
    <tbody>${rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.staffName)}</td><td>${esc(r.dutyType)}</td><td>${esc(r.notes||"—")}</td></tr>`).join("")}</tbody></table>`;
@@ -1508,8 +1507,8 @@ async function publishDutyRosterToParents(){
  }
 }
 
-// Explicit global bridge for the dynamically rendered Operations Upgrade toolbar.
-window.publishDutyRosterToParents = publishDutyRosterToParents;
+// Explicit global bridge used by the upgraded Operations Duty Roster page.
+window.publishDutyRosterToParents=publishDutyRosterToParents;
 
 function teacherAssignmentPublishForm(){
  const classList=[...new Set((classes||[]).concat((db.learners||[]).map(l=>String(l.class||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -3514,6 +3513,39 @@ function sectionTotalsCard(sec){
   const ls=db.learners.filter(l=>l.status!=="Archived"&&section(l.class)===sec),x=feeSummaryForLearners(ls);
   return `<div class="kpi fee-kpi"><b>${esc(sec)}</b><br><span>${ls.length} learners</span><div>Payable: <b>KSh ${x.due.toLocaleString()}</b></div><div>Paid: <b>KSh ${x.paid.toLocaleString()}</b></div><div>Balance: <b>KSh ${x.balance.toLocaleString()}</b></div><button class="light no-print" onclick="downloadFeeRegisterForSection('${sec}')">⬇ ${esc(sec)} Fee List</button></div>`;
 }
+
+/* JENGAEDU SECTION FINANCIAL OFFICE — additive, preserves existing fee records. */
+function financeSectionName(v){const x=String(v||"").toLowerCase();if(x.includes("ecde"))return "ECDE";if(x.includes("junior"))return "Junior";if(x.includes("senior"))return "Senior Secondary";if(x.includes("primary"))return "Primary";return "Primary";}
+function ensureSectionFinanceData(){if(!Array.isArray(db.sectionCashbookEntries))db.sectionCashbookEntries=[];if(!Array.isArray(db.sectionExpenditures))db.sectionExpenditures=[];}
+function financeMoney(n){return "KSh "+Number(n||0).toLocaleString("en-KE",{maximumFractionDigits:2});}
+function sectionFinanceTotals(section){ensureSectionFinanceData();const rows=db.sectionCashbookEntries.filter(x=>x.section===section),income=rows.filter(x=>x.kind==="income"||x.kind==="transfer_in").reduce((s,x)=>s+Number(x.amount||0),0),out=rows.filter(x=>x.kind==="expense"||x.kind==="transfer_out").reduce((s,x)=>s+Number(x.amount||0),0);return {income,out,balance:income-out};}
+function SectionFinanceOffice(){
+ ensureSectionFinanceData();
+ const sections=["ECDE","Primary","Junior","Senior Secondary"];
+ const cards=sections.map(sec=>{const t=sectionFinanceTotals(sec);return `<div class="card"><h3>${esc(sec)}</h3><p>Income: <b>${financeMoney(t.income)}</b></p><p>Expenditure: <b>${financeMoney(t.out)}</b></p><p>Cashbook balance: <b>${financeMoney(t.balance)}</b></p><button onclick="openSectionCashbook('${sec}')">Open section cashbook</button></div>`}).join("");
+ const expenses=db.sectionExpenditures.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ const all=sections.map(s=>({s,v:expenses.filter(x=>x.section===s&&x.status==="approved").reduce((n,x)=>n+Number(x.amount||0),0)}));
+ const max=Math.max(1,...all.map(x=>x.v));
+ document.getElementById("content").innerHTML=`<div class="pagehero"><div><span class="eyebrow">BURSAR & FINANCIAL CONTROL</span><h2>🏦 Section Financial Office</h2><p>Independent section cashbooks, controlled expenditure and consolidated whole-school oversight.</p></div><button class="light" onclick="Fees()">Back to Fees</button></div>
+ <div class="grid">${cards}</div>
+ <div class="card"><div class="toolbar"><h3>Whole-school expenditure oversight</h3><button onclick="sectionExpenditureForm()">＋ Submit expenditure</button><button class="light" onclick="sectionFinancePrintReport()">Download / Print financial PDF</button><button class="success" onclick="publishSectionFinanceReport()">Publish expenditure report to Parents Website</button></div>
+ <p class="small">Only approved expenditure is included in parent publications and whole-school expenditure graphs.</p>
+ <div style="display:grid;gap:12px;margin:18px 0">${all.map(x=>`<div><div style="display:flex;justify-content:space-between"><b>${esc(x.s)}</b><b>${financeMoney(x.v)}</b></div><div style="height:16px;background:#e8edf2;border-radius:9px;overflow:hidden"><div style="height:100%;width:${Math.round(x.v/max*100)}%;background:linear-gradient(90deg,#16834a,#38b879);border-radius:9px"></div></div></div>`).join("")}</div>
+ <div class="tablewrap"><table><thead><tr><th>Date</th><th>Section</th><th>Category</th><th>Purpose</th><th>Payee</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>${expenses.map(x=>`<tr><td>${esc(x.date||"")}</td><td>${esc(x.section)}</td><td>${esc(x.category)}</td><td>${esc(x.purpose)}</td><td>${esc(x.payee||"—")}</td><td>${financeMoney(x.amount)}</td><td>${esc(x.status)}</td><td>${x.status==="pending"?`<button onclick="approveSectionExpenditure('${x.id}')">Principal approve</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="8">No section expenditure recorded yet.</td></tr>'}</tbody></table></div></div>`;
+}
+function openSectionCashbook(section){
+ ensureSectionFinanceData();const t=sectionFinanceTotals(section),rows=db.sectionCashbookEntries.filter(x=>x.section===section).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ document.getElementById("content").innerHTML=`<div class="pagehero"><div><h2>📒 ${esc(section)} Cashbook</h2><p>Independent cashbook for ${esc(section)}.</p></div><button class="light" onclick="SectionFinanceOffice()">Back to Financial Office</button></div><div class="grid"><div class="card"><b>Total income</b><h2>${financeMoney(t.income)}</h2></div><div class="card"><b>Total expenditure</b><h2>${financeMoney(t.out)}</h2></div><div class="card"><b>Cashbook balance</b><h2>${financeMoney(t.balance)}</h2></div></div><div class="card"><div class="toolbar"><button onclick="sectionCashbookEntryForm('${section}')">＋ Add cashbook entry</button><button class="light" onclick="sectionFinancePrintReport('${section}')">Print cashbook PDF</button></div><div class="tablewrap"><table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Reference</th><th>Amount</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.kind)}</td><td>${esc(x.description)}</td><td>${esc(x.reference||"—")}</td><td>${financeMoney(x.amount)}</td></tr>`).join("")||'<tr><td colspan="5">No entries recorded.</td></tr>'}</tbody></table></div></div>`;
+}
+function sectionCashbookEntryForm(section){openModal(`<h2>Add ${esc(section)} cashbook entry</h2><div class="formgrid">${field("Date","sfe_date",new Date().toISOString().slice(0,10),"date")}${field("Entry type","sfe_kind","income","select",["income","expense","transfer_in","transfer_out"])}${field("Amount (KSh)","sfe_amount","0","number")}${field("Description","sfe_desc","")}${field("Reference","sfe_ref","")}</div><button onclick="saveSectionCashbookEntry('${section}')">Save entry</button>`);}
+async function saveSectionCashbookEntry(section){const amount=Number(v("sfe_amount"));if(!(amount>0)){toast("Enter a valid amount.");return;}db.sectionCashbookEntries.push({id:uid("CB"),section,date:v("sfe_date"),kind:v("sfe_kind"),amount,description:v("sfe_desc"),reference:v("sfe_ref"),createdAt:new Date().toISOString()});await save();closeModal();openSectionCashbook(section);toast("Section cashbook entry saved.");}
+function sectionExpenditureForm(){openModal(`<h2>Submit section expenditure</h2><p class="small">All expenditure is submitted for Principal approval before posting to a section cashbook.</p><div class="formgrid">${field("Section","sex_section","Primary","select",["ECDE","Primary","Junior","Senior Secondary"])}${field("Date","sex_date",new Date().toISOString().slice(0,10),"date")}${field("Category","sex_category","Teaching materials","select",["Food and catering","Teaching materials","Transport","Utilities","Repairs and maintenance","Salaries and wages","Administration","Infrastructure","Other"])}${field("Amount (KSh)","sex_amount","0","number")}${field("Payee / supplier","sex_payee","")}${field("Voucher / invoice reference","sex_ref","")}${field("Purpose / details","sex_purpose","")}</div><button onclick="saveSectionExpenditure()">Submit for Principal approval</button>`);}
+async function saveSectionExpenditure(){const amount=Number(v("sex_amount"));if(!(amount>0)){toast("Enter a valid expenditure amount.");return;}ensureSectionFinanceData();db.sectionExpenditures.push({id:uid("EXP"),section:v("sex_section"),date:v("sex_date"),category:v("sex_category"),amount,payee:v("sex_payee"),reference:v("sex_ref"),purpose:v("sex_purpose"),status:"pending",createdAt:new Date().toISOString(),createdBy:cloudUser?.id||"local"});await save();closeModal();SectionFinanceOffice();toast("Expenditure submitted. It will enter the cashbook only after approval.");}
+async function approveSectionExpenditure(id){const x=(db.sectionExpenditures||[]).find(z=>z.id===id);if(!x)return;if(!confirm("Approve this expenditure and post it to the "+x.section+" cashbook?"))return;x.status="approved";x.approvedAt=new Date().toISOString();x.approvedBy=cloudUser?.id||"principal";ensureSectionFinanceData();db.sectionCashbookEntries.push({id:uid("CB"),section:x.section,date:x.date,kind:"expense",amount:x.amount,description:x.category+" — "+x.purpose,reference:x.reference||x.id,expenditureId:x.id,createdAt:new Date().toISOString()});await save();SectionFinanceOffice();toast("Approved and posted to the section cashbook.");}
+function sectionFinanceReportHTML(section){ensureSectionFinanceData();const rows=db.sectionExpenditures.filter(x=>x.status==="approved"&&(!section||x.section===section));const totals=["ECDE","Primary","Junior","Senior Secondary"].filter(s=>!section||s===section).map(s=>({s,n:rows.filter(x=>x.section===s).reduce((a,x)=>a+Number(x.amount||0),0)}));const sum=rows.reduce((a,x)=>a+Number(x.amount||0),0),max=Math.max(1,...totals.map(x=>x.n));return `<html><head><meta charset="utf-8"><title>School Expenditure Report</title><style>body{font-family:Arial,sans-serif;color:#183047;margin:32px}h1{color:#126638}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #d8e1e8;padding:9px;text-align:left}th{background:#eaf5ee}.bar{height:18px;background:#16834a;border-radius:8px}.muted{color:#667}</style></head><body><h1>${esc(db.settings?.school||"School")} — Expenditure Report</h1><p>${section?esc(section)+" section":"Whole school"} · Generated ${new Date().toLocaleString()}</p><h2>Total approved expenditure: ${financeMoney(sum)}</h2><h3>Expenditure by section</h3>${totals.map(x=>`<p><b>${esc(x.s)} — ${financeMoney(x.n)}</b><div style="height:16px;background:#e8edf2;border-radius:8px"><div class="bar" style="width:${Math.round(x.n/max*100)}%"></div></div></p>`).join("")}<table><thead><tr><th>Date</th><th>Section</th><th>Category</th><th>Purpose</th><th>Payee</th><th>Amount</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.section)}</td><td>${esc(x.category)}</td><td>${esc(x.purpose)}</td><td>${esc(x.payee)}</td><td>${financeMoney(x.amount)}</td></tr>`).join("")}</tbody></table><p class="muted">This report includes approved expenditure only.</p></body></html>`;}
+function sectionFinancePrintReport(section){const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print or save the PDF.");return;}w.document.write(sectionFinanceReportHTML(section));w.document.close();w.focus();w.print();}
+async function publishSectionFinanceReport(){const html=sectionFinanceReportHTML();const sum=(db.sectionExpenditures||[]).filter(x=>x.status==="approved").reduce((a,x)=>a+Number(x.amount||0),0);const ok=await parentUpsertSchoolPublication("school_expenditure_report","School Expenditure Report — "+db.settings.term+" "+db.settings.year,"School-published summary of approved expenditure. Total: "+financeMoney(sum),html,{report_type:"section_expenditure",total_approved_expenditure:sum,sections:["ECDE","Primary","Junior","Senior Secondary"]});if(ok)toast("Approved expenditure report published to the Parents Website.");}
+
 function Fees(){
   ensurePeriodConfig();
   const sec=document.getElementById("feeSection")?.value||"All", cls=document.getElementById("feeClass")?.value||"All";
@@ -3525,7 +3557,7 @@ function Fees(){
   const filterOptions=`<option value="All">All sections</option><option value="ECDE">ECDE</option><option value="Primary">Primary</option><option value="Junior">Junior</option><option value="Senior Secondary">Senior Secondary</option>`;
   const classOptions=`<option value="All">All classes</option>${classes.map(c=>`<option value="${esc(c)}" ${c===cls?"selected":""}>${esc(c)}</option>`).join("")}`;
   document.getElementById("content").innerHTML=`<div class="card fees-page">
-    <div class="pagehero"><div><h2>💰 Fees Management</h2><p>Record payments quickly and keep ECDE, Primary, Junior and Senior Secondary totals separate for ${esc(db.settings.term)}, ${esc(db.settings.year)}.</p></div><span class="badge bright">Term-aware • Shared records</span></div>
+    <div class="pagehero"><div><h2>💰 Fees Management</h2><p>Record payments quickly and keep ECDE, Primary, Junior and Senior Secondary totals separate for ${esc(db.settings.term)}, ${esc(db.settings.year)}.</p></div><span class="badge bright">Term-aware • Shared records</span><button class="success" onclick="SectionFinanceOffice()">🏦 Open Section Financial Office</button></div>
     <div id="feesParentPublishingPanel" style="display:block!important;visibility:visible!important;opacity:1!important;margin:16px 0;padding:18px;border:3px solid #16834a;background:#effaf3;border-radius:14px;position:relative;z-index:2">
       <h3 style="margin:0 0 8px;color:#126638;font-size:1.15rem">📢 PARENTS PORTAL — FEE STATEMENTS</h3>
       <p style="margin:0 0 12px">Publish learners’ recorded fees and updated fee statements directly to the Parents Results Portal. Parents can view, download and print the statement.</p>

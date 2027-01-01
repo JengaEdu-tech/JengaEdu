@@ -77,7 +77,7 @@
     <div class="card"><div class="formgrid"><div class="field"><label>Duty category</label><select id="dr-category">${categories.map(x=>`<option ${x===category?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>Roster start date</label><input id="dr-start" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label>Number of weeks</label><input id="dr-weeks" type="number" min="1" max="16" value="1"></div><div class="field"><label>Teachers per week</label><input id="dr-count" type="number" min="1" max="20" value="2"></div></div>
     <h3>Choose eligible teachers</h3><p class="small">The deputy can save the selected list as the default for this duty category. Excluded teachers will not be selected by the generator.</p><div class="toolbar"><button type="button" class="light" onclick="jduSelectDuty(true)">Select all</button><button type="button" class="light" onclick="jduSelectDuty(false)">Clear selection</button><button type="button" class="light" onclick="jduSaveEligibility()">Save eligibility</button></div>
     <div class="tablewrap"><table class="table"><thead><tr><th>Eligible teacher</th><th>Current term duties</th><th>All recorded duties</th><th>Role</th></tr></thead><tbody>${rows||'<tr><td colspan="4">No active teachers in the register.</td></tr>'}</tbody></table></div>
-    <div class="toolbar"><button class="success" type="button" onclick="jduGenerateDutyRoster()">Generate fair roster</button><button class="light" type="button" onclick="jduApproveDutyRoster()">Approve latest roster</button><button class="success" type="button" onclick="jduPublishDutyRosterToParents()">📢 Publish to Parents Website</button><button class="light" type="button" onclick="jduPrintDutyRoster()">Print / Download A4</button></div><p class="small">After generating and saving the roster, use “Publish to Parents Website” to make the official duty schedule available in the parent portal. Publishing uses the existing Parent Portal publication service.</p><div id="jdu-roster-preview"></div></div>
+    <div class="toolbar"><button class="success" type="button" onclick="jduGenerateDutyRoster()">Generate fair roster</button><button class="light" type="button" onclick="jduApproveDutyRoster()">Approve internally</button><button class="success" type="button" onclick="publishDutyRosterToParents()">Publish to Parents Website</button><button class="light" type="button" onclick="jduPrintDutyRoster()">Print / Download A4</button></div><div id="jdu-roster-preview"></div></div>
     <div class="card"><h3>Saved duty rosters · ${esc(period.term)} ${esc(period.year)}</h3><div class="tablewrap"><table class="table"><thead><tr><th>Start date</th><th>Duty</th><th>Weeks</th><th>Assignments</th><th>Status</th></tr></thead><tbody>${saved.map(r=>`<tr><td>${esc(r.startDate)}</td><td>${esc(r.category)}</td><td>${r.weeks}</td><td>${(r.assignments||[]).length}</td><td>${esc(r.status||"Draft")}</td></tr>`).join("")||'<tr><td colspan="5">No duty rosters saved for this term.</td></tr>'}</tbody></table></div></div>`;
     document.getElementById("dr-category").addEventListener("change",()=>{db.dutySettings.category=document.getElementById("dr-category").value;DutyRoster();});
   };
@@ -122,26 +122,45 @@
     if(typeof audit==="function")audit(`Duty roster approved and published: ${r.category}`);
     toast("Duty roster approved and published.");DutyRoster();
   };
+  window.jduRosterHTML=function(r){return `<div class="report jdu-print"><h2>${esc(db.settings.school||"School")}</h2><h3>${esc(r.category)} duty roster</h3><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table class="table"><thead><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr></thead><tbody>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</tbody></table></div>`;};
   window.jduPublishDutyRosterToParents=async function(){
-    const button=document.querySelector('[onclick="jduPublishDutyRosterToParents()"]');
-    const original=button?.textContent;
-    if(button){button.disabled=true;button.textContent="Publishing…";}
     try{
-      if(typeof window.publishDutyRosterToParents!=="function"){
-        toast("Duty roster publishing is unavailable. Refresh JengaEdu and try again.");
-        return;
-      }
-      await window.publishDutyRosterToParents();
+      const r=db.dutyRosters[0];
+      if(!r){toast("Generate a duty roster first.");return;}
+      if(!Array.isArray(r.assignments)||!r.assignments.length){toast("The latest roster has no assignments to publish.");return;}
+      if(typeof parentUpsertSchoolPublication!=="function"){toast("Parents Website publishing service is unavailable. Refresh the workspace and try again.");return;}
+      const escText=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      const rows=r.assignments.map(a=>`<tr><td>${escText(a.week)}</td><td>${escText(a.date)}</td><td>${escText(a.teacherName)}</td><td>${escText(a.category||r.category||"General duty")}</td></tr>`).join("");
+      const school=escText(db.settings?.school||activeSchool?.name||"School");
+      const html=`<section><h2>${school}</h2><h3>OFFICIAL TEACHERS' DUTY ROSTER</h3><p>${escText(r.term||"")} ${escText(r.year||"")} · Starting ${escText(r.startDate||"")}</p><table><thead><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+      const ok=await parentUpsertSchoolPublication("duty_roster",`Teachers' Duty Roster — ${r.term||""} ${r.year||""}`.trim(),"Official teachers' duty roster published by the school.",html,{term:r.term,year:r.year,record_count:r.assignments.length,roster_format:"weekly"});
+      if(ok===true){r.parentPublishedAt=new Date().toISOString();await save();toast("Duty roster published successfully to the Parents Website.");}
+      else toast("The Parents Website did not confirm publication. Please try again.");
     }catch(error){
-      console.error("Operations duty roster publish action failed:",error);
-      toast("Duty roster publishing failed: "+(error?.message||String(error)));
-    }finally{
-      if(button){button.disabled=false;button.textContent=original||"📢 Publish to Parents Website";}
+      console.error("Duty roster parent publishing error:",error);
+      toast("Publishing failed: "+(error?.message||String(error)));
     }
   };
-
-  window.jduRosterHTML=function(r){return `<div class="report jdu-print"><h2>${esc(db.settings.school||"School")}</h2><h3>${esc(r.category)} duty roster</h3><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table class="table"><thead><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr></thead><tbody>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</tbody></table></div>`;};
   window.jduPrintDutyRoster=function(){const r=db.dutyRosters[0];if(!r){toast("Generate a duty roster first.");return;}const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print the roster.");return;}w.document.write(`<html><head><title>Duty Roster</title><style>body{font:12pt 'Times New Roman';padding:18px}h1,h2,h3{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #555;padding:8px}th{background:#e8efff}@page{size:A4 portrait;margin:12mm}</style></head><body><h1>${esc(db.settings.school||"School")}</h1><h2>${esc(r.category)} DUTY ROSTER</h2><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();};
   const originalShow=window.show;
-  if(typeof originalShow==="function")window.show=function(page){if(page==="DutyRoster"){originalShow("Dashboard");window.currentPage="DutyRoster";document.getElementById("pageTitle").textContent="Duty Roster";document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="DutyRoster"));DutyRoster();return;}return originalShow(page);};
+  if(typeof originalShow==="function")window.show=function(page){
+    if(page==="DutyRoster"){
+      try{
+        window.currentPage="DutyRoster";
+        const title=document.getElementById("pageTitle");
+        if(title)title.textContent="Duty Roster";
+        document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page==="DutyRoster"));
+        const content=document.getElementById("content");
+        if(!content)throw new Error("The workspace content area was not found.");
+        if(typeof window.DutyRoster!=="function")throw new Error("The upgraded Duty Roster renderer did not load.");
+        window.DutyRoster();
+        window.scrollTo(0,0);
+      }catch(error){
+        console.error("Duty Roster navigation error:",error);
+        if(typeof toast==="function")toast("Duty Roster could not open: "+(error&&error.message?error.message:String(error)));
+      }
+      return;
+    }
+    return originalShow.apply(this,arguments);
+  };
 })();
