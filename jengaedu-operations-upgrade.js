@@ -2,10 +2,16 @@
 /* JengaEdu V13.1 — timetable operations + fair duty roster */
 (function(){
   if(typeof db==="undefined") return;
-  db.dutyRosters=Array.isArray(db.dutyRosters)?db.dutyRosters:[];
+  // Defensive initialisation: older school workspaces may not yet contain
+  // settings or the newer duty-roster fields. Never let a missing optional
+  // object prevent the Duty Roster page from opening.
+  db.settings=db.settings&&typeof db.settings==="object"?db.settings:{};
+  if(!db.settings.term) db.settings.term="Term 1";
+  if(!db.settings.year) db.settings.year=new Date().getFullYear();
+  db.dutyRosters=Array.isArray(db.dutyRosters)?db.dutyRosters.filter(r=>r&&typeof r==="object"):[];
   db.dutyEligibility=db.dutyEligibility&&typeof db.dutyEligibility==="object"?db.dutyEligibility:{};
   db.dutySettings=db.dutySettings&&typeof db.dutySettings==="object"?db.dutySettings:{};
-  db.schoolControls=db.schoolControls||{};
+  db.schoolControls=db.schoolControls&&typeof db.schoolControls==="object"?db.schoolControls:{};
   db.schoolControls.timetable=db.schoolControls.timetable||{};
 
   const oldTimetable=window.Timetable;
@@ -61,11 +67,11 @@
   };
 
   function dutyRoleAllowed(){return ["school_admin","headteacher","deputy_headteacher"].includes(String(cloudStaffRole||""));}
-  function teacherKey(t){return String(t.id||t.name||"");}
+  function teacherKey(t){return String(t?.id||t?.name||"");}
   function dutyCount(tid,period){return db.dutyRosters.filter(r=>r.status!=="cancelled"&&(r.assignments||[]).some(a=>String(a.teacherId)===String(tid))&&(!period||r.term===period.term&&String(r.year)===String(period.year))).length;}
   function rosterTeacherEligible(tid,category){const v=db.dutyEligibility[category]||{};return v[tid]!==false;}
   window.DutyRoster=function(){
-    const teachers=(db.teachers||[]).filter(t=>t.active!==false);
+    const teachers=(Array.isArray(db.teachers)?db.teachers:[]).filter(t=>t&&t.active!==false);
     const categories=["General weekly duty","Morning assembly","Evening preps","Saturday duty","Night supervision","Dining hall","Gate supervision","Compound supervision"];
     const category=db.dutySettings.category||categories[0];
     const eligible=teachers.filter(t=>rosterTeacherEligible(teacherKey(t),category));
@@ -94,7 +100,7 @@
     if(!dutyRoleAllowed()){toast("Duty roster generation is restricted to the deputy, headteacher or school administrator.");return;}
     const category=document.getElementById("dr-category").value,start=document.getElementById("dr-start").value,weeks=Math.max(1,Math.min(16,Number(document.getElementById("dr-weeks").value||1))),perWeek=Math.max(1,Math.min(20,Number(document.getElementById("dr-count").value||2)));
     if(!start){toast("Choose a roster start date.");return;}
-    const chosen=(db.teachers||[]).filter(t=>t.active!==false&&rosterTeacherEligible(teacherKey(t),category));
+    const chosen=(Array.isArray(db.teachers)?db.teachers:[]).filter(t=>t&&t.active!==false&&rosterTeacherEligible(teacherKey(t),category));
     if(chosen.length<perWeek){toast("There are fewer eligible teachers than the number required per week.");return;}
     const sorted=chosen.slice().sort((a,b)=>dutyCount(teacherKey(a),{term:db.settings.term,year:String(db.settings.year)})-dutyCount(teacherKey(b),{term:db.settings.term,year:String(db.settings.year)})||dutyCount(teacherKey(a))-dutyCount(teacherKey(b))||String(a.name).localeCompare(String(b.name)));
     const assignments=[];let cursor=0;
@@ -122,7 +128,7 @@
     if(typeof audit==="function")audit(`Duty roster approved and published: ${r.category}`);
     toast("Duty roster approved and published.");DutyRoster();
   };
-  window.jduRosterHTML=function(r){return `<div class="report jdu-print"><h2>${esc(db.settings.school||"School")}</h2><h3>${esc(r.category)} duty roster</h3><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table class="table"><thead><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr></thead><tbody>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</tbody></table></div>`;};
+  window.jduRosterHTML=function(r){r=r&&typeof r==="object"?r:{};r.assignments=Array.isArray(r.assignments)?r.assignments:[];return `<div class="report jdu-print"><h2>${esc(db.settings?.school||"School")}</h2><h3>${esc(r.category)} duty roster</h3><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table class="table"><thead><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr></thead><tbody>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</tbody></table></div>`;};
   window.jduPublishDutyRosterToParents=async function(){
     try{
       const r=db.dutyRosters[0];
@@ -141,7 +147,7 @@
       toast("Publishing failed: "+(error?.message||String(error)));
     }
   };
-  window.jduPrintDutyRoster=function(){const r=db.dutyRosters[0];if(!r){toast("Generate a duty roster first.");return;}const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print the roster.");return;}w.document.write(`<html><head><title>Duty Roster</title><style>body{font:12pt 'Times New Roman';padding:18px}h1,h2,h3{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #555;padding:8px}th{background:#e8efff}@page{size:A4 portrait;margin:12mm}</style></head><body><h1>${esc(db.settings.school||"School")}</h1><h2>${esc(r.category)} DUTY ROSTER</h2><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();};
+  window.jduPrintDutyRoster=function(){const r=db.dutyRosters[0];if(!r){toast("Generate a duty roster first.");return;}const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print the roster.");return;}w.document.write(`<html><head><title>Duty Roster</title><style>body{font:12pt 'Times New Roman';padding:18px}h1,h2,h3{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #555;padding:8px}th{background:#e8efff}@page{size:A4 portrait;margin:12mm}</style></head><body><h1>${esc(db.settings?.school||"School")}</h1><h2>${esc(r.category)} DUTY ROSTER</h2><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();};
   const originalShow=window.show;
   if(typeof originalShow==="function")window.show=function(page){
     if(page==="DutyRoster"){
