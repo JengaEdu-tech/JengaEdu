@@ -66,7 +66,7 @@
     toast(`${sec} timetable settings saved.`);
   };
 
-  function dutyRoleAllowed(){return ["school_admin","headteacher","deputy_headteacher"].includes(String(cloudStaffRole||""));}
+  function dutyRoleAllowed(){return ["school_admin","headteacher","deputy_headteacher"].includes(String(cloudStaffRole||"").toLowerCase());}
   function teacherKey(t){return String(t?.id||t?.name||"");}
   function dutyCount(tid,period){return db.dutyRosters.filter(r=>r.status!=="cancelled"&&(r.assignments||[]).some(a=>String(a.teacherId)===String(tid))&&(!period||r.term===period.term&&String(r.year)===String(period.year))).length;}
   function rosterTeacherEligible(tid,category){const v=db.dutyEligibility[category]||{};return v[tid]!==false;}
@@ -92,11 +92,11 @@
     const history=teachers.map(t=>({t,n:dutyCount(teacherKey(t),period),all:dutyCount(teacherKey(t))})).sort((a,b)=>a.n-b.n||a.all-b.all);
     const rows=history.map(({t,n,all})=>`<tr><td><label><input type="checkbox" data-duty-teacher="${esc(teacherKey(t))}" ${rosterTeacherEligible(teacherKey(t),category)?"checked":""}> ${esc(t.name||"Unnamed teacher")}</label></td><td>${n}</td><td>${all}</td><td>${esc(t.role||"")}</td></tr>`).join("");
     const saved=db.dutyRosters.filter(r=>String(r.year)===period.year&&r.term===period.term).sort((a,b)=>String(b.startDate||"").localeCompare(String(a.startDate||"")));
-    document.getElementById("content").innerHTML=`<div class="pagehero"><div><span class="eyebrow">STAFF MANAGEMENT</span><h2>Duty Roster & Fair Rotation</h2><p>Deputy selects eligible teachers. JengaEdu then balances assignments using current-term and historical duty records.</p></div><span class="badge bright">${eligible.length} eligible teachers</span></div>
-    <div class="card"><div class="formgrid"><div class="field"><label>Duty category</label><select id="dr-category">${categories.map(x=>`<option ${x===category?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>Roster start date</label><input id="dr-start" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="field"><label>Number of weeks</label><input id="dr-weeks" type="number" min="1" max="16" value="1"></div><div class="field"><label>Teachers per week</label><input id="dr-count" type="number" min="1" max="20" value="2"></div></div>
+    document.getElementById("content").innerHTML=`<div class="pagehero"><div><span class="eyebrow">STAFF MANAGEMENT</span><h2>Duty Roster & Fair Rotation</h2><p>Select eligible staff, generate a balanced rotation, then obtain headteacher approval before parent publication. Each new week updates the fairness count to avoid repeatedly selecting the same teachers.</p></div><span class="badge bright">${eligible.length} eligible teachers</span></div>
+    <div class="card"><div class="formgrid"><div class="field"><label>Duty category</label><select id="dr-category">${categories.map(x=>`<option ${x===category?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>Roster start date</label><input id="dr-start" type="date" value="${(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")})()}"></div><div class="field"><label>Number of weeks</label><input id="dr-weeks" type="number" min="1" max="16" value="1"></div><div class="field"><label>Teachers per week</label><input id="dr-count" type="number" min="1" max="20" value="2"></div></div>
     <h3>Choose eligible teachers</h3><p class="small">The deputy can save the selected list as the default for this duty category. Excluded teachers will not be selected by the generator.</p><div class="toolbar"><button type="button" class="light" onclick="jduSelectDuty(true)">Select all</button><button type="button" class="light" onclick="jduSelectDuty(false)">Clear selection</button><button type="button" class="light" onclick="jduSaveEligibility()">Save eligibility</button></div>
     <div class="tablewrap"><table class="table"><thead><tr><th>Eligible teacher</th><th>Current term duties</th><th>All recorded duties</th><th>Role</th></tr></thead><tbody>${rows||'<tr><td colspan="4">No active teachers in the register.</td></tr>'}</tbody></table></div>
-    <div class="toolbar"><button class="success" type="button" onclick="jduGenerateDutyRoster()">Generate fair roster</button><button class="light" type="button" onclick="jduApproveDutyRoster()">Approve internally</button><button class="success" type="button" onclick="publishDutyRosterToParents()">Publish to Parents Website</button><button class="light" type="button" onclick="jduPrintDutyRoster()">Print / Download A4</button></div><div id="jdu-roster-preview"></div></div>
+    <div class="toolbar"><button class="success" type="button" onclick="jduGenerateDutyRoster()">Generate fair roster</button><button class="light" type="button" onclick="jduApproveDutyRoster()">Approve internally</button><button class="success" type="button" onclick="jduPublishDutyRosterToParents()">Publish to Parents Website</button><button class="light" type="button" onclick="jduPrintDutyRoster()">Print / Download A4</button></div><div id="jdu-roster-preview"></div></div>
     <div class="card"><h3>Saved duty rosters · ${esc(period.term)} ${esc(period.year)}</h3><div class="tablewrap"><table class="table"><thead><tr><th>Start date</th><th>Duty</th><th>Weeks</th><th>Assignments</th><th>Status</th></tr></thead><tbody>${saved.map(r=>`<tr><td>${esc(r.startDate)}</td><td>${esc(r.category)}</td><td>${r.weeks}</td><td>${(r.assignments||[]).length}</td><td>${esc(r.status||"Draft")}</td></tr>`).join("")||'<tr><td colspan="5">No duty rosters saved for this term.</td></tr>'}</tbody></table></div></div>`;
     document.getElementById("dr-category").addEventListener("change",()=>{ensureDutyRosterState();db.dutySettings.category=document.getElementById("dr-category").value;DutyRoster();});
   };
@@ -113,36 +113,62 @@
   window.jduGenerateDutyRoster=async function(){
     ensureDutyRosterState();
     if(!dutyRoleAllowed()){toast("Duty roster generation is restricted to the deputy, headteacher or school administrator.");return;}
-    const category=document.getElementById("dr-category").value,start=document.getElementById("dr-start").value,weeks=Math.max(1,Math.min(16,Number(document.getElementById("dr-weeks").value||1))),perWeek=Math.max(1,Math.min(20,Number(document.getElementById("dr-count").value||2)));
-    if(!start){toast("Choose a roster start date.");return;}
-    const chosen=(Array.isArray(db.teachers)?db.teachers:[]).filter(t=>t&&t.active!==false&&rosterTeacherEligible(teacherKey(t),category));
-    if(chosen.length<perWeek){toast("There are fewer eligible teachers than the number required per week.");return;}
-    const sorted=chosen.slice().sort((a,b)=>dutyCount(teacherKey(a),{term:db.settings.term,year:String(db.settings.year)})-dutyCount(teacherKey(b),{term:db.settings.term,year:String(db.settings.year)})||dutyCount(teacherKey(a))-dutyCount(teacherKey(b))||String(a.name).localeCompare(String(b.name)));
-    const assignments=[];let cursor=0;
+    const category=document.getElementById("dr-category")?.value;
+    const start=document.getElementById("dr-start")?.value;
+    const weeks=Number(document.getElementById("dr-weeks")?.value||1);
+    const perWeek=Number(document.getElementById("dr-count")?.value||2);
+    if(!category||!start||!/^\d{4}-\d{2}-\d{2}$/.test(start)){toast("Choose a valid roster start date and duty category.");return;}
+    if(!Number.isInteger(weeks)||weeks<1||weeks>16||!Number.isInteger(perWeek)||perWeek<1||perWeek>20){toast("Weeks must be 1–16 and teachers per week must be 1–20.");return;}
+    const chosen=(Array.isArray(db.teachers)?db.teachers:[]).filter(t=>t&&t.active!==false&&teacherKey(t)&&rosterTeacherEligible(teacherKey(t),category));
+    if(!chosen.length){toast("No eligible active teachers are available for this duty.");return;}
+    if(chosen.length<perWeek){toast(`Only ${chosen.length} eligible teachers are available; reduce teachers per week to ${chosen.length} or increase eligibility.`);return;}
+    const parseDate=value=>{const d=new Date(value+"T12:00:00");return Number.isNaN(d.getTime())?null:d;};
+    const date=parseDate(start);if(!date){toast("The roster start date is invalid.");return;}
+    // Count existing assignments and update a virtual count as each new week is built.
+    // This prevents the old behaviour where the same lowest-count teachers were
+    // repeatedly selected for every week in a multi-week roster.
+    const currentCounts=new Map(chosen.map(t=>[teacherKey(t),dutyCount(teacherKey(t),{term:db.settings.term,year:String(db.settings.year)})]));
+    const totalCounts=new Map(chosen.map(t=>[teacherKey(t),dutyCount(teacherKey(t))]));
+    const lastAssigned=new Map(chosen.map(t=>[teacherKey(t),-1]));
+    const virtual=new Map(currentCounts);
+    const assignments=[];
     for(let w=0;w<weeks;w++){
-      const weekStart=new Date(start+"T12:00:00");weekStart.setDate(weekStart.getDate()+w*7);
-      const week=sorted.slice().sort((a,b)=>{
-        const recent=(t)=>db.dutyRosters.filter(r=>(r.assignments||[]).some(x=>String(x.teacherId)===teacherKey(t))).reduce((m,r)=>Math.max(m,new Date(r.startDate||0).getTime()),0);
-        return dutyCount(teacherKey(a),{term:db.settings.term,year:String(db.settings.year)})-dutyCount(teacherKey(b),{term:db.settings.term,year:String(db.settings.year)})||recent(a)-recent(b)||String(a.name).localeCompare(String(b.name));
+      const weekDate=new Date(date);weekDate.setDate(date.getDate()+w*7);
+      const dateText=[weekDate.getFullYear(),String(weekDate.getMonth()+1).padStart(2,"0"),String(weekDate.getDate()).padStart(2,"0")].join("-");
+      const ranked=chosen.slice().sort((a,b)=>{
+        const ka=teacherKey(a),kb=teacherKey(b);
+        return (virtual.get(ka)||0)-(virtual.get(kb)||0)
+          || (totalCounts.get(ka)||0)-(totalCounts.get(kb)||0)
+          || (lastAssigned.get(ka)??-1)-(lastAssigned.get(kb)??-1)
+          || String(a.name||"").localeCompare(String(b.name||""));
       });
-      const picked=[];for(let j=0;j<perWeek;j++){const t=week[(cursor+j)%week.length];picked.push(t);assignments.push({week:w+1,date:weekStart.toISOString().slice(0,10),teacherId:teacherKey(t),teacherName:t.name,category});}
-      cursor=(cursor+perWeek)%week.length;
+      const picked=ranked.slice(0,perWeek);
+      if(new Set(picked.map(teacherKey)).size!==perWeek){toast("Unable to create unique teacher assignments for a week. Review the teacher register.");return;}
+      picked.forEach(t=>{
+        const key=teacherKey(t);
+        assignments.push({week:w+1,date:dateText,teacherId:key,teacherName:String(t.name||t.fullName||"Unnamed teacher"),category});
+        virtual.set(key,(virtual.get(key)||0)+1);
+        totalCounts.set(key,(totalCounts.get(key)||0)+1);
+        lastAssigned.set(key,w);
+      });
     }
     const roster={id:typeof uid==="function"?uid("DR"):"DR"+Date.now(),schoolId:activeSchool?.id||null,year:String(db.settings.year),term:db.settings.term,category,startDate:start,weeks,teachersPerWeek:perWeek,assignments,status:"Draft",createdAt:new Date().toISOString(),createdBy:currentUser?.username||"staff"};
-    db.dutyRosters.unshift(roster);const ok=await save();if(ok!==true){db.dutyRosters=db.dutyRosters.filter(x=>x.id!==roster.id);toast("Roster save was not confirmed. No success has been reported.");return;}
-    if(typeof audit==="function")audit(`Duty roster generated: ${category}, ${weeks} week(s)`);
+    db.dutyRosters.unshift(roster);
+    const ok=await save();
+    if(ok!==true){db.dutyRosters=db.dutyRosters.filter(x=>x.id!==roster.id);toast("Roster save was not confirmed. Please retry; no success has been reported.");return;}
+    if(typeof audit==="function")audit(`Duty roster generated: ${category}, ${weeks} week(s), ${perWeek} teacher(s) per week`);
     const out=document.getElementById("jdu-roster-preview");if(out)out.innerHTML=jduRosterHTML(roster);
-    toast("Duty roster generated and saved as draft.");
+    toast("Fair duty roster generated and saved as a draft.");
   };
   window.jduApproveDutyRoster=async function(){
     ensureDutyRosterState();
-    if(!["school_admin","headteacher"].includes(String(cloudStaffRole||""))){toast("Only the headteacher or school administrator can approve and publish a duty roster.");return;}
+    if(!["school_admin","headteacher"].includes(String(cloudStaffRole||"").toLowerCase())){toast("Only the headteacher or school administrator can approve and publish a duty roster.");return;}
     const r=db.dutyRosters[0];if(!r){toast("Generate a duty roster first.");return;}
     if(r.status==="Published"){toast("This roster is already published.");return;}
-    r.status="Published";r.approvedAt=new Date().toISOString();r.approvedBy=currentUser?.username||"school administrator";
+    r.status="Approved";r.approvedAt=new Date().toISOString();r.approvedBy=currentUser?.username||"school administrator";
     const ok=await save();if(ok!==true){r.status="Draft";toast("Approval was not confirmed as saved.");return;}
     if(typeof audit==="function")audit(`Duty roster approved and published: ${r.category}`);
-    toast("Duty roster approved and published.");DutyRoster();
+    toast("Duty roster approved. Publish it separately to the Parents Website when ready.");DutyRoster();
   };
   window.jduRosterHTML=function(r){r=r&&typeof r==="object"?r:{};r.assignments=Array.isArray(r.assignments)?r.assignments:[];return `<div class="report jdu-print"><h2>${esc(db.settings?.school||"School")}</h2><h3>${esc(r.category)} duty roster</h3><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table class="table"><thead><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr></thead><tbody>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</tbody></table></div>`;};
   window.jduPublishDutyRosterToParents=async function(){
@@ -150,6 +176,7 @@
     try{
       const r=db.dutyRosters[0];
       if(!r){toast("Generate a duty roster first.");return;}
+      if(r.status!=="Approved"&&r.status!=="Published"){toast("The headteacher must approve this roster before it can be published to parents.");return;}
       if(!Array.isArray(r.assignments)||!r.assignments.length){toast("The latest roster has no assignments to publish.");return;}
       if(typeof parentUpsertSchoolPublication!=="function"){toast("Parents Website publishing service is unavailable. Refresh the workspace and try again.");return;}
       const escText=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
