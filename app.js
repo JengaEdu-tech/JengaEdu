@@ -1508,6 +1508,9 @@ async function publishDutyRosterToParents(){
  }
 }
 
+// Explicit global bridge for the dynamically rendered Operations Upgrade toolbar.
+window.publishDutyRosterToParents = publishDutyRosterToParents;
+
 function teacherAssignmentPublishForm(){
  const classList=[...new Set((classes||[]).concat((db.learners||[]).map(l=>String(l.class||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  if(!classList.length)return toast("Add classes or learners before creating an assignment.");
