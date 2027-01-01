@@ -66,6 +66,26 @@
     toast(`${sec} timetable settings saved.`);
   };
 
+  // save() can return false when the cloud sync fails even though its local
+  // snapshot was written successfully. Verify the actual local record before
+  // rolling back a generated roster or approval.
+  async function saveDutyRecord(recordId){
+    const cloudSaved=await save();
+    if(cloudSaved===true)return "cloud";
+    try{
+      const local=JSON.parse(localStorage.getItem("jengaedu_sms_v1")||"null");
+      const saved=Array.isArray(local?.dutyRosters)&&local.dutyRosters.some(r=>String(r?.id)===String(recordId));
+      if(saved){
+        try{localStorage.setItem("jengaedu_sync_pending","true");}catch(e){}
+        return "local";
+      }
+    }catch(error){console.warn("Could not verify locally saved duty roster",error);}
+    return false;
+  }
+  function dutySaveNotice(result,successText){
+    if(result==="cloud")toast(successText);
+    else if(result==="local")toast(successText+" Saved on this device; cloud synchronisation is pending.");
+  }
   function dutyRoleAllowed(){return ["school_admin","headteacher","deputy_headteacher"].includes(String(cloudStaffRole||"").toLowerCase());}
   function teacherKey(t){return String(t?.id||t?.name||"");}
   function dutyCount(tid,period){return db.dutyRosters.filter(r=>r.status!=="cancelled"&&(r.assignments||[]).some(a=>String(a.teacherId)===String(tid))&&(!period||r.term===period.term&&String(r.year)===String(period.year))).length;}
@@ -154,11 +174,12 @@
     }
     const roster={id:typeof uid==="function"?uid("DR"):"DR"+Date.now(),schoolId:activeSchool?.id||null,year:String(db.settings.year),term:db.settings.term,category,startDate:start,weeks,teachersPerWeek:perWeek,assignments,status:"Draft",createdAt:new Date().toISOString(),createdBy:currentUser?.username||"staff"};
     db.dutyRosters.unshift(roster);
-    const ok=await save();
-    if(ok!==true){db.dutyRosters=db.dutyRosters.filter(x=>x.id!==roster.id);toast("Roster save was not confirmed. Please retry; no success has been reported.");return;}
+    const saved=await saveDutyRecord(roster.id);
+    if(!saved){db.dutyRosters=db.dutyRosters.filter(x=>x.id!==roster.id);toast("Roster could not be saved locally. Check device storage and try again.");return;}
     if(typeof audit==="function")audit(`Duty roster generated: ${category}, ${weeks} week(s), ${perWeek} teacher(s) per week`);
     const out=document.getElementById("jdu-roster-preview");if(out)out.innerHTML=jduRosterHTML(roster);
-    toast("Fair duty roster generated and saved as a draft.");
+    dutySaveNotice(saved,"Fair duty roster generated and saved as a draft.");
+    DutyRoster();
   };
   window.jduApproveDutyRoster=async function(){
     ensureDutyRosterState();
@@ -166,9 +187,9 @@
     const r=db.dutyRosters[0];if(!r){toast("Generate a duty roster first.");return;}
     if(r.status==="Published"){toast("This roster is already published.");return;}
     r.status="Approved";r.approvedAt=new Date().toISOString();r.approvedBy=currentUser?.username||"school administrator";
-    const ok=await save();if(ok!==true){r.status="Draft";toast("Approval was not confirmed as saved.");return;}
-    if(typeof audit==="function")audit(`Duty roster approved and published: ${r.category}`);
-    toast("Duty roster approved. Publish it separately to the Parents Website when ready.");DutyRoster();
+    const saved=await saveDutyRecord(r.id);if(!saved){r.status="Draft";toast("Approval could not be saved locally. Please retry.");return;}
+    if(typeof audit==="function")audit(`Duty roster approved: ${r.category}`);
+    dutySaveNotice(saved,"Duty roster approved. Publish it separately to the Parents Website when ready.");DutyRoster();
   };
   window.jduRosterHTML=function(r){r=r&&typeof r==="object"?r:{};r.assignments=Array.isArray(r.assignments)?r.assignments:[];return `<div class="report jdu-print"><h2>${esc(db.settings?.school||"School")}</h2><h3>${esc(r.category)} duty roster</h3><p>${esc(r.term)} ${esc(r.year)} · Starting ${esc(r.startDate)}</p><table class="table"><thead><tr><th>Week</th><th>Date</th><th>Teacher</th><th>Duty</th></tr></thead><tbody>${r.assignments.map(a=>`<tr><td>${a.week}</td><td>${esc(a.date)}</td><td>${esc(a.teacherName)}</td><td>${esc(a.category)}</td></tr>`).join("")}</tbody></table></div>`;};
   window.jduPublishDutyRosterToParents=async function(){
