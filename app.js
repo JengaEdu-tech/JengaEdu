@@ -1463,7 +1463,7 @@ async function publishDutyRosterToParents(){
    if(Array.isArray(r?.assignments)){
     return r.assignments.map(a=>({
      date:a.date||r.startDate||"",
-     staffName:a.teacherName||a.staffName||"",
+     staffName:a.teacherName||a.staffName||((db.teachers||[]).find(t=>String(t.id)===String(a.teacherId)||String(t.staffId)===String(a.teacherId))||{}).name||"",
      dutyType:a.dutyType||a.category||r.category||"General duty",
      notes:a.notes||r.notes||""
     }));
@@ -1486,6 +1486,7 @@ async function publishDutyRosterToParents(){
   }
   const term=String(db?.settings?.term||"");
   const year=String(db?.settings?.year||new Date().getFullYear());
+  if(!confirm(`Publish ${rows.length} duty assignment(s) for ${term} ${year} to the Parents Website?`))return;
   const body=`<p>This is the official teachers' duty roster for ${esc(term)} ${esc(year)}.</p>
    <table><thead><tr><th>Date</th><th>Teacher on duty</th><th>Duty</th><th>Instructions</th></tr></thead>
    <tbody>${rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.staffName)}</td><td>${esc(r.dutyType)}</td><td>${esc(r.notes||"—")}</td></tr>`).join("")}</tbody></table>`;
