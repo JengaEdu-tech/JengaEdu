@@ -1991,7 +1991,12 @@ function SchoolCommandCentre(){
       LibraryInventory,SportsGames,
       Rankings,Attendance,Reports,Performance,Fees,Capitation,Timetable,EventsCalendar,Opportunities,Subjects,Settings,
       ParentContacts,
-      SchoolPortal,ParentsWebsitePublishing,TransportManagement,
+      SchoolPortal,
+      // The sidebar uses ParentPortalPublishing; retain the implementation's
+      // established function name as an explicit route alias.
+      ParentPortalPublishing:ParentsWebsitePublishing,
+      ParentsWebsitePublishing,
+      TransportManagement,
       BulkMessaging,
       Billing
     };
