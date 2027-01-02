@@ -836,28 +836,45 @@ function grade(m){m=Number(m);const band=activeGradingScale().find(x=>m>=Number(
 function subjectsFor(c){return subjectsForPeriod(c,db.settings.year,db.settings.term)}
 function section(c){return ecde.includes(c)?"ECDE":junior.includes(c)?"Junior":senior.includes(c)?"Senior Secondary":"Primary"}
 function feeFor(c,year=db.settings.year,term=db.settings.term){let k=ensurePeriodConfig(year,term);return Number(db.fees.byPeriod[k]?.[c]||0)}
+function jengaLoginStep(promise,label,timeoutMs=30000){
+ let timer;
+ return Promise.race([Promise.resolve(promise),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" is taking too long. Check your internet connection and try again.")),timeoutMs);})]).finally(()=>clearTimeout(timer));
+}
 async function login(){
- const email=document.getElementById("loginUser").value.trim(),password=document.getElementById("loginPass").value;
+ const email=document.getElementById("loginUser")?.value.trim()||"",password=document.getElementById("loginPass")?.value||"";
  if(!cloudConfigured()){toast("JengaEdu cloud connection is unavailable. Contact the platform creator.");return}
  if(!email||!password){toast("Enter your Supabase email and password");return}
  const button=document.getElementById("loginButton");
  if(button){button.disabled=true;button.textContent="Signing in…";}
- let r;
- try{r=await cloudLogin(email,password);}catch(e){r={error:e?.message||String(e)};}
- if(r.error){toast(r.error);if(button){button.disabled=false;button.textContent="Sign In";}return}
- stopCloudRefresh();db=createFreshSchoolWorkspace(activeSchool.name);localStorage.setItem(KEY,JSON.stringify(db));
- cloudReady=false;
- await checkSubscriptionAccess(activeSchool.id);
- if(!subscriptionRestricted){cloudReady=await cloudLoad();if(cloudReady&&applyRegisteredSchoolType())await cloudSave(true);}else{cloudReady=false;}
- if(!subscriptionRestricted)startCloudRefresh();
- currentUser={username:cloudUser.user_metadata?.full_name||"Authenticated staff",role:cloudStaffRole||"Authenticated User",id:cloudUser.id};
- renderJengaSidebarIdentity();
- await refreshStaffNavVisibility();
- document.getElementById("login").classList.add("hidden");
- document.getElementById("app").classList.remove("hidden");
- audit("Logged in via Supabase");
- if(subscriptionRestricted)show("Billing");else if(cloudReady)show("Dashboard");else{const content=document.getElementById("content");if(content)content.innerHTML='<div class="card"><h2>Workspace could not be loaded</h2><p>JengaEdu could not confirm the school data. Check the Supabase migration, school UUID record and membership permissions, then refresh.</p></div>'; }
- if(invitedSessionNeedsPassword){invitedSessionNeedsPassword=false;openInvitedPasswordSetup();}
+ let enteredWorkspace=false;
+ try{
+  const r=await jengaLoginStep(cloudLogin(email,password),"Authentication and school membership verification");
+  if(r?.error)throw new Error(r.error);
+  if(!activeSchool?.id||!cloudUser?.id)throw new Error("Your account was authenticated, but JengaEdu could not identify your school workspace. Ask the school administrator to check your staff invitation.");
+  stopCloudRefresh();db=createFreshSchoolWorkspace(activeSchool.name);localStorage.setItem(KEY,JSON.stringify(db));
+  cloudReady=false;
+  await jengaLoginStep(checkSubscriptionAccess(activeSchool.id),"School access check");
+  if(!subscriptionRestricted){cloudReady=await jengaLoginStep(cloudLoad(),"School workspace loading");if(cloudReady&&applyRegisteredSchoolType())await jengaLoginStep(cloudSave(true),"Workspace setup");}else{cloudReady=false;}
+  if(!subscriptionRestricted)startCloudRefresh();
+  currentUser={username:cloudUser.user_metadata?.full_name||"Authenticated staff",role:cloudStaffRole||"Authenticated User",id:cloudUser.id};
+  renderJengaSidebarIdentity();
+  await jengaLoginStep(refreshStaffNavVisibility(),"Staff permissions loading");
+  document.getElementById("login")?.classList.add("hidden");
+  document.getElementById("app")?.classList.remove("hidden");
+  enteredWorkspace=true;
+  audit("Logged in via Supabase");
+  if(subscriptionRestricted)show("Billing");else if(cloudReady)show("Dashboard");else{const content=document.getElementById("content");if(content)content.innerHTML='<div class="card"><h2>Workspace could not be loaded</h2><p>JengaEdu could not confirm the school data. Check the Supabase migration, school UUID record and membership permissions, then refresh.</p></div>'; }
+  if(invitedSessionNeedsPassword){invitedSessionNeedsPassword=false;openInvitedPasswordSetup();}
+ }catch(e){
+  console.error("JengaEdu login/workspace initialization failed",e);
+  const message=e?.message||String(e);
+  toast(message);
+  // If authentication succeeded but workspace setup failed, keep the valid
+  // session available for retry instead of signing the teacher out.
+  if(!enteredWorkspace&&button){button.disabled=false;button.textContent="Sign In";}
+ }finally{
+  if(enteredWorkspace&&button){button.disabled=false;button.textContent="Sign In";}
+ }
 }
 async function restoreSupabaseAuthSession(){
   if(!initCloud())return null;
