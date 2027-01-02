@@ -2260,7 +2260,22 @@ async function sendStaffInvitation(){
     if(error)throw error;
     if(data?.error)throw new Error(data.error);
     toast("Invitation email sent to "+email);StaffManagement();
-  }catch(e){console.error(e);toast("Invitation failed: "+(e.message||String(e)));if(button){button.disabled=false;button.textContent='📩 Send Invitation';}}
+  }catch(e){
+    console.error("JengaEdu staff invitation error",e);
+    let detail=e?.message||String(e);
+    // Supabase FunctionsHttpError stores the Edge Function response in e.context.
+    // Read it so the administrator sees the real server-side reason instead of
+    // the generic "non-2xx status code" message.
+    try{
+      const response=e?.context;
+      if(response&&typeof response.clone==="function"){
+        const raw=await response.clone().text();
+        if(raw){try{const payload=JSON.parse(raw);detail=payload.error||payload.message||raw;}catch{detail=raw;}}
+      }else if(response?.error){detail=response.error;}
+    }catch(readError){console.warn("Could not read invitation error response",readError);}
+    toast("Invitation failed: "+String(detail).slice(0,220));
+    if(button){button.disabled=false;button.textContent='📩 Send Invitation';}
+  }
 }
 async function cancelStaffInvitation(id){if(!confirm("Cancel this pending invitation?"))return;const {error}=await cloud.from("school_invitations").update({status:"cancelled"}).eq("id",id).eq("school_id",activeSchool.id);if(error){toast("Could not cancel invitation: "+error.message);return;}toast("Invitation cancelled");StaffManagement();}
 async function updateStaffRole(userId){const role=document.getElementById("staffrole_"+userId)?.value;if(!role)return;const {error}=await cloud.rpc("set_school_member_role",{p_school_id:activeSchool.id,p_user_id:userId,p_role:role});if(error){toast("Role update failed: "+error.message);return;}toast("Staff role updated");StaffManagement();}
