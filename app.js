@@ -666,6 +666,11 @@ function stopCloudRefresh(){
   if(cloudRefreshTimer){clearInterval(cloudRefreshTimer);cloudRefreshTimer=null}
 }
 async function save(){
+  const saveRole=String(cloudStaffRole||currentUser?.role||activeSchool?.role||'').toLowerCase();
+  if(cloudReady&&!['school_admin','headteacher','deputy_headteacher','bursar','accountant'].includes(saveRole)){
+    toast('This account has read-only access to school records. Teachers can publish assignments through the Parents Website.');
+    return false;
+  }
   // Persist to IndexedDB first so a sudden tab close or device restart does not
   // discard offline edits. localStorage remains the fast boot cache.
   try{
@@ -903,8 +908,11 @@ async function saveInvitedPassword(){
   if(!session?.user){toast("Auth session missing. Open the latest invitation email link in this browser, then create your password again.");return;}
   const {error}=await cloud.auth.updateUser({password});
   if(error){toast("Password could not be saved: "+error.message);return;}
-  closeModal();localStorage.removeItem("jengaedu_invited_password_pending_user");toast("Your staff password has been created successfully.");
+  closeModal();localStorage.removeItem("jengaedu_invited_password_pending_user");
+  await cloud.auth.signOut();cloudUser=null;cloudReady=false;activeSchool=null;SHARED_STATE_ID=null;cloudStaffRole="";cloudBaseDb=null;
+  document.getElementById("app")?.classList.add("hidden");document.getElementById("login")?.classList.remove("hidden");
   const pw=document.getElementById("loginPass");if(pw)pw.value="";
+  toast("Password created successfully. Sign in using your invited email and new password.");
 }
 
 async function signInWithGitHub(){
@@ -1416,7 +1424,26 @@ async function publishTeacherContactsToParents(){
 function publishClassTimetablePrompt(){
  const list=[...new Set((db.timetable||[]).filter(x=>String(x.year||db.settings.year)===String(db.settings.year)&&(!x.term||x.term===db.settings.term)).map(x=>x.class).filter(Boolean))];
  if(!list.length)return toast('No saved timetable found for the current academic period. Generate and save a class timetable first.');
- openModal(`<h2>Publish class timetable to parents</h2><p class="small">Parents will only see the timetable matching their learner’s class.</p><div class="field"><label>Class / stream</label><select id="ppTimetableClass">${list.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div><div class="toolbar"><button class="success" onclick="publishSelectedClassTimetable()">Publish timetable</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`);
+ openModal(`<h2>Publish class timetables to parents</h2><p class="small">Publish every saved class timetable for ${esc(db.settings.term)} ${esc(db.settings.year)} at once, or select one class. Each verified parent account will only receive the timetable for their learner’s exact class/stream.</p><div class="toolbar"><button class="success" onclick="publishAllClassTimetables()">Publish all ${list.length} class timetables</button></div><div class="field"><label>Publish one class / stream</label><select id="ppTimetableClass">${list.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div><div class="toolbar"><button class="light" onclick="publishSelectedClassTimetable()">Publish selected class</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`);
+}
+async function publishAllClassTimetables(){
+ const periodRows=(db.timetable||[]).filter(x=>periodMatchV3(x));
+ const classNames=[...new Set(periodRows.map(x=>String(x.class||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ if(!classNames.length)return toast("No saved class timetables found for the current academic period.");
+ let published=0,failed=[];
+ for(const c of classNames){
+  const rows=periodRows.filter(x=>String(x.class||"").trim().toLowerCase()===c.toLowerCase()).sort((a,b)=>String(a.day||"").localeCompare(String(b.day||""))||String(a.time||"").localeCompare(String(b.time||"")));
+  if(!rows.length)continue;
+  const dayOrder=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  const days=[...new Set(rows.map(x=>x.day).filter(Boolean))].sort((a,b)=>dayOrder.indexOf(a)-dayOrder.indexOf(b));
+  const body=days.map(day=>{const lessons=rows.filter(x=>x.day===day).sort((a,b)=>String(a.time||"").localeCompare(String(b.time||"")));return `<h3>${esc(day)}</h3><table><thead><tr><th>Time</th><th>Subject</th><th>Teacher</th><th>Room</th></tr></thead><tbody>${lessons.map(x=>`<tr><td>${esc(x.time||"")}</td><td>${esc(x.subject||"")}</td><td>${esc(x.teacher||teacherNameById(x.teacherId))}</td><td>${esc(x.room||"")}</td></tr>`).join("")}</tbody></table>`}).join("");
+  const html=parentPublicationHtmlShell(`${c.toUpperCase()} CLASS TIMETABLE`,body);
+  const ok=await parentUpsertSchoolPublication("class_timetable",`Class Timetable — ${c} — ${db.settings.term} ${db.settings.year}`,`Official timetable for ${c}. Visible only to parents whose verified learner is in this class.`,html,{class_name:c,term:db.settings.term,year:String(db.settings.year),lesson_count:rows.length},false);
+  if(ok)published++;else failed.push(c);
+ }
+ closeModal();ParentsWebsitePublishing();
+ if(failed.length)toast(`${published} class timetable(s) published; ${failed.length} failed: ${failed.join(", ")}.`);
+ else toast(`Successfully published ${published} class timetable(s). Each parent will see only their learner’s class timetable.`);
 }
 async function publishSelectedClassTimetable(){
  const c=document.getElementById('ppTimetableClass')?.value;if(!c)return toast('Choose a class.');
@@ -1447,64 +1474,12 @@ function publishCurrentFeeStructure(){
 
 
 async function publishDutyRosterToParents(){
- try{
-  if(typeof cloud==="undefined"||!cloud||!cloudUser||!activeSchool?.id){
-   toast("Please sign in to the school administrator workspace, then try again.");
-   return;
-  }
-  const saved=Array.isArray(db?.dutyRosters)?db.dutyRosters:[];
-  if(!saved.length){
-   toast("No duty roster has been generated yet. Generate and save a roster first.");
-   return;
-  }
-  // The current generator stores one row per school day. Also support legacy
-  // weekly records, without requiring an unrelated approval workflow.
-  let rows=saved.flatMap(r=>{
-   if(Array.isArray(r?.assignments)){
-    return r.assignments.map(a=>({
-     date:a.date||r.startDate||"",
-     staffName:a.teacherName||a.staffName||"",
-     dutyType:a.dutyType||a.category||r.category||"General duty",
-     notes:a.notes||r.notes||""
-    }));
-   }
-   if(r?.date){
-    return [{
-     date:r.date,
-     staffName:r.staffName||r.teacherName||"",
-     dutyType:r.dutyType||r.category||"General supervision",
-     notes:r.notes||""
-    }];
-   }
-   return [];
-  });
-  rows=rows.filter(r=>r.date&&r.staffName);
-  rows.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  if(!rows.length){
-   toast("The saved roster contains no complete date and teacher assignments.");
-   return;
-  }
-  const term=String(db?.settings?.term||"");
-  const year=String(db?.settings?.year||new Date().getFullYear());
-  const body=`<p>This is the official teachers' duty roster for ${esc(term)} ${esc(year)}.</p>
-   <table><thead><tr><th>Date</th><th>Teacher on duty</th><th>Duty</th><th>Instructions</th></tr></thead>
-   <tbody>${rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.staffName)}</td><td>${esc(r.dutyType)}</td><td>${esc(r.notes||"—")}</td></tr>`).join("")}</tbody></table>`;
-  const html=parentPublicationHtmlShell("OFFICIAL TEACHERS' DUTY ROSTER",body);
-  const ok=await parentUpsertSchoolPublication(
-   "duty_roster",
-   `Teachers' Duty Roster — ${term} ${year}`,
-   `Official teachers' duty roster for ${term} ${year}.`,
-   html,
-   {term,year,record_count:rows.length,roster_format:"daily"}
-  );
-  if(ok){
-   toast("Duty roster published successfully to the Parents Website.");
-   if(typeof ParentsWebsitePublishing==="function")ParentsWebsitePublishing();
-  }
- }catch(error){
-  console.error("Duty roster publishing error:",error);
-  toast("Publishing failed: "+(error?.message||String(error)));
+ // Route every entry point through the weekly-roster publisher. The legacy
+ // daily generator must never overwrite a newer weekly roster on the parent site.
+ if(typeof window.jduPublishDutyRosterToParents==="function"){
+  return window.jduPublishDutyRosterToParents();
  }
+ toast("The current duty-roster publishing module is not loaded. Refresh the school workspace and try again.");
 }
 
 // Explicit global bridge used by the upgraded Operations Duty Roster page.
@@ -1513,15 +1488,27 @@ window.publishDutyRosterToParents=publishDutyRosterToParents;
 function teacherAssignmentPublishForm(){
  const classList=[...new Set((classes||[]).concat((db.learners||[]).map(l=>String(l.class||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  if(!classList.length)return toast("Add classes or learners before creating an assignment.");
- openModal(`<h2>Create and publish class assignment</h2><p class="small">Only learners whose verified profile belongs to the selected class will see this assignment in the Parent & Learner Portal.</p><div class="formgrid"><div class="field"><label>Target class</label><select id="jAssignClass">${classList.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div><div class="field"><label>Subject</label><input id="jAssignSubject" placeholder="e.g. Mathematics"></div><div class="field"><label>Due date</label><input id="jAssignDue" type="date"></div></div><div class="field"><label>Assignment title</label><input id="jAssignTitle" placeholder="e.g. Fractions exercise"></div><div class="field"><label>Instructions / questions</label><textarea id="jAssignBody" rows="7" placeholder="Write the assignment instructions and questions..."></textarea></div><div class="toolbar"><button class="success" onclick="saveAndPublishClassAssignment()">Publish assignment</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`);
+ openModal(`<h2>Create and publish class assignment</h2><p class="small">Only learners whose verified profile belongs to the selected class will see this assignment in the Parent & Learner Portal.</p><div class="formgrid"><div class="field"><label>Target class</label><select id="jAssignClass">${classList.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div><div class="field"><label>Subject</label><input id="jAssignSubject" placeholder="e.g. Mathematics"></div><div class="field"><label>Due date</label><input id="jAssignDue" type="date"></div></div><div class="field"><label>Assignment title</label><input id="jAssignTitle" placeholder="e.g. Fractions exercise"></div><div class="field"><label>Instructions / questions</label><textarea id="jAssignBody" rows="7" placeholder="Write the assignment instructions and questions..."></textarea></div><div class="field"><label>Or attach a prepared assignment PDF (maximum 10 MB)</label><input id="jAssignPdf" type="file" accept="application/pdf,.pdf"><small class="small">The PDF will be available to parents of the selected class.</small></div><div class="toolbar"><button class="success" onclick="saveAndPublishClassAssignment()">Publish assignment</button><button class="secondary" onclick="closeModal()">Cancel</button></div>`);
 }
 async function saveAndPublishClassAssignment(){
- const className=document.getElementById("jAssignClass")?.value||"",subject=document.getElementById("jAssignSubject")?.value.trim()||"",due=document.getElementById("jAssignDue")?.value||"",title=document.getElementById("jAssignTitle")?.value.trim()||"",body=document.getElementById("jAssignBody")?.value.trim()||"";
- if(!className||!title||!body)return toast("Select a class and enter the assignment title and instructions.");
- const html=parentPublicationHtmlShell(`CLASS ASSIGNMENT — ${className}`,`<p><b>Subject:</b> ${esc(subject||"Not specified")} &nbsp; <b>Class:</b> ${esc(className)} &nbsp; <b>Due date:</b> ${esc(due||"Not specified")}</p><section style="white-space:pre-wrap">${esc(body)}</section>`);
- const ok=await parentUpsertSchoolPublication("class_assignment",`Assignment: ${title} — ${className}`,`${subject?subject+" · ":""}Assignment for ${className}${due?" · Due "+due:""}.`,html,{class_name:className,subject,due_date:due,assignment_title:title,body,year:String(db.settings.year),term:db.settings.term});
+ const className=document.getElementById("jAssignClass")?.value||"",subject=document.getElementById("jAssignSubject")?.value.trim()||"",due=document.getElementById("jAssignDue")?.value||"",title=document.getElementById("jAssignTitle")?.value.trim()||"",body=document.getElementById("jAssignBody")?.value.trim()||"",pdf=document.getElementById("jAssignPdf")?.files?.[0]||null;
+ if(!className||!title||(!body&&!pdf))return toast("Select a class, enter the assignment title, and write questions or attach a PDF.");
+ if(pdf){if(pdf.type!=="application/pdf"&&!/\.pdf$/i.test(pdf.name))return toast("Only PDF files can be attached.");if(pdf.size>10*1024*1024)return toast("The assignment PDF must not exceed 10 MB.");}
+ if(!cloud||!cloudUser||!activeSchool?.id)return toast("Sign in to the school workspace before publishing.");
+ let attachmentUrl="",attachmentPath="";
+ if(pdf){
+   const safeName=pdf.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100),objectName=`${activeSchool.id}/${crypto.randomUUID()}-${safeName}`;
+   const {error:uploadError}=await cloud.storage.from("jenga-assignment-pdfs").upload(objectName,pdf,{contentType:"application/pdf",upsert:false});
+   if(uploadError)return toast("PDF upload failed: "+uploadError.message+". Ask the platform administrator to apply the assignment-PDF migration.");
+   attachmentPath=objectName;attachmentUrl=cloud.storage.from("jenga-assignment-pdfs").getPublicUrl(objectName).data?.publicUrl||"";
+ }
+ const bodyHtml=body?`<section style="white-space:pre-wrap">${esc(body)}</section>`:"";
+ const pdfHtml=attachmentUrl?`<p style="margin:20px 0"><a href="${esc(attachmentUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 18px;background:#1459c7;color:#fff;text-decoration:none;border-radius:8px;font-weight:700">Download assignment PDF</a></p>`:"";
+ const html=parentPublicationHtmlShell(`CLASS ASSIGNMENT — ${className}`,`<p><b>Subject:</b> ${esc(subject||"Not specified")} &nbsp; <b>Class:</b> ${esc(className)} &nbsp; <b>Due date:</b> ${esc(due||"Not specified")}</p>${bodyHtml}${pdfHtml}`);
+ const ok=await parentUpsertSchoolPublication("class_assignment",`Assignment: ${title} — ${className}`,`${subject?subject+" · ":""}Assignment for ${className}${due?" · Due "+due:""}.`,html,{class_name:className,subject,due_date:due,assignment_title:title,body,attachment_path:attachmentPath,attachment_url:attachmentUrl,year:String(db.settings.year),term:db.settings.term});
  if(ok){closeModal();toast(`Assignment published for ${className} only.`);}
 }
+
 async function deleteParentPublication(id){
  if(!cloudReady||!cloudUser||!activeSchool?.id)return toast("Sign in to the active school workspace first.");
  if(!confirm("Permanently remove this published document from the Parents Website? This cannot be undone."))return;
