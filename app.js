@@ -933,23 +933,16 @@ async function signInWithGitHub(){
 async function logout(){audit("Logged out");await cloudLogout();currentUser=null;document.getElementById("app").classList.add("hidden");document.getElementById("login").classList.remove("hidden");document.getElementById("loginPass").value=""}
 function forgot(){
   if(!cloudConfigured()){toast("Configure Supabase first");return}
-  openModal(`<h2>Reset Password with SMS OTP</h2><p>Enter the email and phone number used when the school account was registered. We will send a 6-digit code by SMS.</p>${field("Registered email","recoveryEmail","")}${field("Registered Kenyan phone","recoveryPhone","","tel")}<div class="toolbar"><button onclick="requestPasswordOtp()">Send OTP</button><button class="secondary" onclick="closeModal()">Cancel</button></div><p class="small">The OTP expires after 10 minutes. Never share it with anyone.</p>`);
+  openModal(`<h2>Reset Password by Email</h2><p>Enter the email address registered with your JengaEdu account. We will send you a secure password-reset link. No phone number is required.</p>${field("Registered email address","recoveryEmail","", "email")}<div class="toolbar"><button onclick="sendPasswordResetEmail()">Send Reset Link</button><button class="secondary" onclick="closeModal()">Cancel</button></div><p class="small">Check your inbox and spam folder. The reset link can only be used through the email sent by Supabase.</p>`);
 }
-async function requestPasswordOtp(){
-  const email=v("recoveryEmail").trim(),phone=normalizeKenyanPhone(v("recoveryPhone"));
-  if(!email||!phone){toast("Enter the registered email and a valid Kenyan phone number");return}
+async function sendPasswordResetEmail(){
+  const email=v("recoveryEmail").trim();
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("Enter a valid registered email address");return}
   if(!cloud||!initCloud()){toast("Supabase is not configured");return}
-  const {data,error}=await cloud.functions.invoke("password-recovery",{body:{action:"request",email,phone}});
-  if(error||data?.error){toast(data?.error||error.message||"Could not send OTP");return}
-  openModal(`<h2>Enter OTP and New Password</h2><p>A 6-digit code was sent to your phone.</p>${field("6-digit OTP","recoveryOtp","","text")}${field("New password","recoveryPassword","","password")}${field("Confirm new password","recoveryPasswordConfirm","","password")}<div class="toolbar"><button onclick="resetPasswordWithOtp('${esc(email)}','${esc(phone)}')">Change Password</button><button class="secondary" onclick="forgot()">Start Again</button></div>`);
-}
-async function resetPasswordWithOtp(email,phone){
-  const code=v("recoveryOtp").trim(),password=v("recoveryPassword"),confirm=v("recoveryPasswordConfirm");
-  if(!/^\d{6}$/.test(code)){toast("Enter the 6-digit OTP");return}
-  if(password.length<8||password!==confirm){toast("Password must be at least 8 characters and match");return}
-  const {data,error}=await cloud.functions.invoke("password-recovery",{body:{action:"reset",email,phone,code,password}});
-  if(error||data?.error){toast(data?.error||error.message||"Password reset failed");return}
-  closeModal();document.getElementById("loginPass").value="";toast("Password changed successfully. You can now sign in.");
+  const redirectTo=location.origin+location.pathname;
+  const {error}=await cloud.auth.resetPasswordForEmail(email,{redirectTo});
+  if(error){toast("Could not send the reset email: "+error.message);return}
+  openModal(`<h2>Check Your Email</h2><p>If an account is registered with <b>${esc(email)}</b>, Supabase has sent a password-reset link.</p><p>Open the email on this device, click the reset link, then enter and confirm your new password in JengaEdu.</p><div class="toolbar"><button onclick="closeModal()">Return to Login</button></div>`);
 }
 async function openRecoveryPassword(){
   openModal(`<h2>Set New Password</h2><p>Choose a new Supabase Auth password.</p>${field("New password","np","","password")}${field("Confirm password","cp","","password")}<div class="toolbar"><button onclick="saveRecoveryPassword()">Update Password</button></div>`);
