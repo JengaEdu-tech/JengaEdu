@@ -168,20 +168,47 @@ async function checkSubscriptionAccess(schoolId){
  subscriptionAccessIssue="";
  return false;
 }
+async function acceptStaffInvitationForUser(user){
+  const invitationToken=new URLSearchParams(location.search).get("invitation");
+  const invitationId=String(user?.user_metadata?.invitation_id||"").trim();
+  let accepted=null, lastError=null;
+  // The Edge Function stores the invitation row ID in Auth metadata. Prefer
+  // this idempotent recovery RPC because Supabase redirects may drop the URL token.
+  if(invitationId){
+    accepted=await cloud.rpc("accept_school_invitation_by_id",{p_invitation_id:invitationId});
+    if(accepted.error)lastError=accepted.error;
+  }
+  // Older invitation links may not have invitation_id metadata; retain token support.
+  if((!accepted||accepted.error)&&invitationToken){
+    const tokenResult=await cloud.rpc("accept_school_invitation",{p_token:invitationToken});
+    if(!tokenResult.error)accepted={data:{school_id:tokenResult.data},error:null};
+    else lastError=tokenResult.error;
+  }
+  if(!accepted||accepted.error){
+    if(invitationId||invitationToken)throw new Error(lastError?.message||"The invitation could not be verified.");
+    return null;
+  }
+  const payload=accepted.data;
+  const schoolId=payload&&typeof payload==="object"?(payload.school_id||null):payload;
+  if(!schoolId)throw new Error("The invitation was accepted but did not return a school ID.");
+  if(invitationToken){
+    const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete("invitation");
+    history.replaceState({},"",cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);
+  }
+  invitedSessionNeedsPassword=true;
+  localStorage.setItem("jengaedu_invited_password_pending_user",user.id);
+  return schoolId;
+}
+
 async function cloudLogin(email,password){
   if(!initCloud())return{error:"Supabase connection could not be initialized. Check the Project URL and publishable/anon key."};
   const {data,error}=await cloud.auth.signInWithPassword({email,password});
   if(error)return{error:error.message||"Supabase login failed"};
   cloudUser=data.user;
-  const invitationToken=new URLSearchParams(location.search).get("invitation");
   let invitedSchoolId=null;
-  if(invitationToken){
-    const accepted=await cloud.rpc("accept_school_invitation",{p_token:invitationToken});
-    if(accepted.error){await cloud.auth.signOut();cloudUser=null;return{error:"Invitation could not be accepted: "+accepted.error.message};}
-    invitedSchoolId=accepted.data||null;
-    invitedSessionNeedsPassword=true;
-    localStorage.setItem("jengaedu_invited_password_pending_user",data.user.id);
-    const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete("invitation");history.replaceState({},"",cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);
+  try{invitedSchoolId=await acceptStaffInvitationForUser(data.user);}catch(invitationError){
+    await cloud.auth.signOut();cloudUser=null;
+    return{error:"Invitation could not be accepted: "+(invitationError.message||invitationError)};
   }
   let memberships=[];
   try{memberships=await fetchSchoolMemberships(data.user.id,invitedSchoolId);}catch(e){await cloud.auth.signOut();cloudUser=null;return{error:"Could not verify school membership: "+(e.message||e)};}
@@ -873,15 +900,10 @@ async function completeRestoredSession(user){
   if(!user){toast("Your invitation link is not signed in yet. Open the latest invitation email link again.");return;}
   cloudUser=user;
   if(localStorage.getItem("jengaedu_invited_password_pending_user")===user.id)invitedSessionNeedsPassword=true;
-  const invitationToken=new URLSearchParams(location.search).get("invitation");
   let invitedSchoolId=null;
-  if(invitationToken){
-    const accepted=await cloud.rpc("accept_school_invitation",{p_token:invitationToken});
-    if(accepted.error){toast("Invitation could not be accepted: "+accepted.error.message);return;}
-    invitedSchoolId=accepted.data||null;
-    invitedSessionNeedsPassword=true;
-    localStorage.setItem("jengaedu_invited_password_pending_user",user.id);
-    const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete("invitation");history.replaceState({},"",cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);
+  try{invitedSchoolId=await acceptStaffInvitationForUser(user);}catch(invitationError){
+    toast("Invitation could not be accepted: "+(invitationError.message||invitationError));
+    return;
   }
   let memberships=[];
   try{memberships=await fetchSchoolMemberships(user.id,invitedSchoolId);}catch(e){toast("Could not verify school membership: "+(e.message||e));return;}
