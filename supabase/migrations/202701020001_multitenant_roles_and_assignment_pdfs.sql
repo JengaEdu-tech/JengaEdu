@@ -19,7 +19,7 @@ CREATE POLICY jengaedu_state_insert_admin
 ON public.school_state_shared FOR INSERT TO authenticated
 WITH CHECK (public.is_platform_admin() OR EXISTS (
   SELECT 1 FROM public.school_memberships m JOIN public.schools s ON s.id=m.school_id
-  WHERE m.school_id::text=id AND m.user_id=auth.uid() AND m.role='school_admin'
+  WHERE m.school_id::text=public.school_state_shared.id AND m.user_id=auth.uid() AND m.role='school_admin'
     AND m.status='active' AND s.status='active'
 ));
 REVOKE UPDATE, DELETE ON public.school_state_shared FROM authenticated;
