@@ -47,15 +47,27 @@ serve(async (req) => {
       method: "POST", headers: { apikey: anon, Authorization: `Bearer ${userToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({ p_school_id: schoolId, p_email: email, p_role: role }),
     });
-    const invitationId = await created.json().catch(() => null);
-    if (!created.ok || !invitationId) return json({ error: "Invitation was not authorized or could not be created." }, created.status || 400);
+    const createdText = await created.text();
+    let invitationId: string | null = null;
+    try { invitationId = createdText ? JSON.parse(createdText) : null; } catch { invitationId = null; }
+    if (!created.ok || !invitationId) {
+      let detail = createdText;
+      try { const payload = JSON.parse(createdText); detail = payload.message || payload.details || payload.hint || payload.error || createdText; } catch { /* retain raw response */ }
+      console.error("create_school_invitation RPC failed", created.status, detail);
+      return json({ error: `Could not create the school invitation (${created.status}): ${String(detail || "Check the invitation SQL migration and administrator permissions.").slice(0, 220)}` }, created.status || 400);
+    }
 
     const lookup = await fetch(`${url}/rest/v1/school_invitations?id=eq.${encodeURIComponent(String(invitationId))}&select=token,email,role,expires_at`, {
       headers: { apikey: anon, Authorization: `Bearer ${userToken}` },
     });
-    const rows = await lookup.json().catch(() => []);
-    const invitation = Array.isArray(rows) ? rows[0] : null;
-    if (!lookup.ok || !invitation?.token) return json({ error: "Invitation was created but its secure link could not be prepared." }, 500);
+    const lookupText = await lookup.text();
+    let rows: unknown = [];
+    try { rows = lookupText ? JSON.parse(lookupText) : []; } catch { rows = []; }
+    const invitation = Array.isArray(rows) ? rows[0] as Record<string, unknown> | undefined : undefined;
+    if (!lookup.ok || !invitation?.token) {
+      console.error("school invitation lookup failed", lookup.status, lookupText.slice(0, 300));
+      return json({ error: `Invitation was created, but its secure link could not be prepared (${lookup.status}). Check school_invitations permissions. ${lookupText.slice(0, 140)}` }, 500);
+    }
 
     const target = new URL(redirectTo);
     target.searchParams.set("invitation", invitation.token);
